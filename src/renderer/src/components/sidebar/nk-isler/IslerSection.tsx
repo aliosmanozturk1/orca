@@ -12,6 +12,8 @@ const NOW_LIMIT = 5
 const NOW_HOURS = 48
 const NEXT_DAYS = 5
 const WAIT_DAYS = 7
+const MIN_HEIGHT = 96
+const DEFAULT_HEIGHT = 320
 const SCOPES = [
   { id: '', label: 'Hepsi' },
   { id: 'kisisel', label: 'Kişisel' },
@@ -129,7 +131,51 @@ function usePersisted(key: string, initial: string): [string, (v: string) => voi
   return [value, set]
 }
 
+// The section sits under Orca's own sections; dragging its top edge up makes it taller.
+function useResizableHeight() {
+  const [height, setHeight] = React.useState<number>(() => {
+    const saved = Number(localStorage.getItem('nk-isler-height'))
+    return Number.isFinite(saved) && saved >= MIN_HEIGHT ? saved : DEFAULT_HEIGHT
+  })
+  const [resizing, setResizing] = React.useState(false)
+  const clamp = (h: number): number =>
+    Math.round(Math.min(Math.max(h, MIN_HEIGHT), window.innerHeight * 0.85))
+  const save = (h: number): void => {
+    const next = clamp(h)
+    setHeight(next)
+    localStorage.setItem('nk-isler-height', String(next))
+  }
+  const onMouseDown = (event: React.MouseEvent): void => {
+    if (event.detail >= 2) {
+      event.preventDefault()
+      save(DEFAULT_HEIGHT)
+      return
+    }
+    event.preventDefault()
+    const startY = event.clientY
+    const startH = height
+    setResizing(true)
+    const move = (e: MouseEvent): void => setHeight(clamp(startH + (startY - e.clientY)))
+    const up = (e: MouseEvent): void => {
+      window.removeEventListener('mousemove', move)
+      window.removeEventListener('mouseup', up)
+      setResizing(false)
+      save(startH + (startY - e.clientY))
+    }
+    window.addEventListener('mousemove', move)
+    window.addEventListener('mouseup', up)
+  }
+  const onKeyDown = (event: React.KeyboardEvent): void => {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault()
+      save(height + (event.key === 'ArrowUp' ? 24 : -24))
+    }
+  }
+  return { height, resizing, onMouseDown, onKeyDown }
+}
+
 export function IslerSection(): React.JSX.Element {
+  const resize = useResizableHeight()
   const [board, setBoard] = React.useState<Board | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [busyKey, setBusyKey] = React.useState<string | null>(null)
@@ -231,7 +277,27 @@ export function IslerSection(): React.JSX.Element {
     ) : null
 
   return (
-    <div data-nk-isler="" className="flex min-h-0 shrink-0 flex-col">
+    <div
+      data-nk-isler=""
+      className="relative flex min-h-0 shrink-0 flex-col border-t border-worktree-sidebar-section-divider"
+      style={collapsed ? undefined : { height: resize.height }}
+    >
+      {collapsed ? null : (
+        <div
+          role="separator"
+          tabIndex={0}
+          aria-orientation="horizontal"
+          aria-valuenow={resize.height}
+          aria-label="İşler bölümünün yüksekliği"
+          title="Sürükle: yükseklik · çift tık: varsayılan"
+          onMouseDown={resize.onMouseDown}
+          onKeyDown={resize.onKeyDown}
+          className={cn(
+            'absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize outline-none focus-visible:bg-ring/10',
+            resize.resizing && 'bg-ring/10'
+          )}
+        />
+      )}
       <SidebarSectionHeader
         title="İşler"
         sectionId="nk-isler"
@@ -271,7 +337,7 @@ export function IslerSection(): React.JSX.Element {
         }
       />
       {collapsed ? null : (
-        <div className="max-h-[42vh] overflow-y-auto pb-2">
+        <div className="min-h-0 flex-1 overflow-y-auto pb-2">
           {error ? (
             <div className="px-3 py-1.5 text-2xs text-muted-foreground">
               İşler yüklenemedi: {error}
