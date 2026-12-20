@@ -1,0 +1,114 @@
+// Nerede Kaldım fork: what the İşler section asks Orca to do, through Orca's own runtime calls
+// and its new-agent launcher (the same path the "New agent" shortcut takes).
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab'
+import { captureAgentTabLaunchContext } from '@/lib/agent-session/launch/pane/agent-tab-launch-context'
+import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
+import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import type { Session } from './nk-board'
+
+const LOCAL = { kind: 'local' } as const
+const MINI_SSH = 'macmini-local'
+
+type PsAgent = {
+  address?: string | null
+  conversationName?: string | null
+  displayName?: string | null
+  taskTitle?: string | null
+  prompt?: string | null
+  state: string
+  agentType?: string | null
+  hasLivePty?: boolean
+}
+type PsWorktree = { worktreeId: string; path: string; hostId?: string; agents?: PsAgent[] }
+
+export type LiveAgent = { terminalId: string; title: string; state: string; agent: string }
+
+/** The folder workspace for project-less work: ~/Desktop on this Mac (hidden from Projects). */
+export async function homeWorkspace(): Promise<PsWorktree> {
+  const { worktrees } = await callRuntimeRpc<{ worktrees: PsWorktree[] }>(LOCAL, 'worktree.ps', {})
+  const home = worktrees.find(
+    (w) => (!w.hostId || w.hostId === 'local') && /^\/Users\/[^/]+\/Desktop$/.test(w.path)
+  )
+  if (!home) {
+    throw new Error('Masaüstü Orca’da proje değil: orca repo add --path ~/Desktop --kind folder')
+  }
+  return home
+}
+
+export async function liveAgents(): Promise<LiveAgent[]> {
+  const home = await homeWorkspace()
+  return (home.agents ?? [])
+    .filter((a) => a.address && a.hasLivePty !== false)
+    .map((a) => ({
+      terminalId: a.address as string,
+      title:
+        a.conversationName || a.displayName || a.taskTitle || a.prompt?.slice(0, 70) || 'Yeni oturum',
+      state: a.state,
+      agent: a.agentType ?? 'claude'
+    }))
+}
+
+export async function focusTerminal(terminalId: string): Promise<void> {
+  await callRuntimeRpc(LOCAL, 'terminal.focus', { terminal: terminalId, navigation: 'host' })
+}
+
+function quote(text: string): string {
+  return `'${text.replace(/'/g, `'\\''`)}'`
+}
+
+function homeDir(home: PsWorktree): string {
+  return home.path.replace(/\/Desktop$/, '')
+}
+
+/** A plain terminal in the home workspace running `command`, brought to the front. */
+async function runInTerminal(home: PsWorktree, command: string, title: string): Promise<void> {
+  const answer = await callRuntimeRpc<{ terminal: { handle: string } }>(LOCAL, 'terminal.create', {
+    worktree: `id:${home.worktreeId}`,
+    command,
+    title: title.slice(0, 80),
+    presentation: 'background'
+  })
+  await focusTerminal(answer.terminal.handle)
+}
+
+/** Continue an earlier agent session in Orca, on the machine and in the folder it ran in. */
+export async function resumeSession(s: Session): Promise<void> {
+  const home = await homeWorkspace()
+  const cwd = s.cwd.replace(/^~(?=\/|$)/, homeDir(home))
+  const resume =
+    s.tool === 'codex'
+      ? `${s.via === 'work' ? 'codex-work' : 'codex'} resume ${s.id}`
+      : `claude --resume ${s.id}`
+  if (s.machine === 'mini') {
+    await runInTerminal(home, `ssh -t ${MINI_SSH} ${quote(`cd ${quote(cwd)} && ${resume}`)}`, s.title)
+    return
+  }
+  if (s.tool !== 'claude') {
+    await runInTerminal(home, `cd ${quote(cwd)} && ${resume}`, s.title)
+    return
+  }
+  activateAndRevealWorktree(home.worktreeId)
+  launchAgentInNewTabWithOutcome({
+    requestId: createNonSecureContextUuid(),
+    ...captureAgentTabLaunchContext(home.worktreeId),
+    agent: 'claude',
+    worktreeId: home.worktreeId,
+    agentArgs: `--resume ${s.id}`,
+    initialCwd: cwd,
+    launchSource: 'sidebar'
+  })
+}
+
+/** A fresh Claude in the home workspace. */
+export async function newSession(): Promise<void> {
+  const home = await homeWorkspace()
+  activateAndRevealWorktree(home.worktreeId)
+  launchAgentInNewTabWithOutcome({
+    requestId: createNonSecureContextUuid(),
+    ...captureAgentTabLaunchContext(home.worktreeId),
+    agent: 'claude',
+    worktreeId: home.worktreeId,
+    launchSource: 'sidebar'
+  })
+}

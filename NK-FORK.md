@@ -6,13 +6,17 @@ Senden bekliyor / Sırada. Clicking a job resumes its newest session in Orca.
 
 The patch is kept small so it rebases onto new Orca releases cleanly:
 
-- `src/renderer/src/components/sidebar/nk-isler/IslerSection.tsx`: the whole section (new file).
+- `src/renderer/src/components/sidebar/nk-isler/`: the whole feature (new files).
+  - `IslerSection.tsx`: the section UI (shelves, open sessions, idea box with microphone, brain dump).
+  - `nk-board.ts`: the Nerede Kaldım board server (jobs, ideas, dumps, Whisper) and shelving rules.
+  - `nk-orca.ts`: Orca actions through its own runtime calls (`worktree.ps`, `terminal.focus`,
+    `terminal.create`) and its new-agent launcher (`launchAgentInNewTabWithOutcome`).
 - `src/renderer/src/components/sidebar/index.tsx`: two lines, the import and the mount after the
   existing sections.
 
-Data and actions go through the `local.nerede-kaldim` Orca plugin (commands `isler.state`,
-`isler.resume`, `isler.new`, `isler.lane`), which lives with the board server in the
-nerede-kaldim project. Without the plugin the section shows a load error and nothing else changes.
+No Orca plugin is needed. Project-less sessions live in a hidden "Desktop" folder project
+(`orca repo add --path ~/Desktop --kind folder`, then `orca repo hide`). The board server URL defaults to
+the mini's tailnet address and can be overridden with `localStorage['nk-server-url']`.
 
 Branch `nk/isler` sits on the newest Orca release tag. To move to a new release: rebase `nk/isler`
 onto the new `vX.Y.Z` tag, build with `pnpm build:mac`, and install the app.
