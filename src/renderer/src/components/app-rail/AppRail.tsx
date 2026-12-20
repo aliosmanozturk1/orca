@@ -26,6 +26,7 @@ import {
   selectRevealCurrentShown
 } from './app-rail-list-state'
 import { ActivityRailButton } from './ActivityRailButton'
+import { NkRailButton } from '../sidebar/nk-isler/NkRailButton'
 import { RevealCurrentRailButton } from './RevealCurrentRailButton'
 import { WorkspaceBoardRailButton } from './WorkspaceBoardRailButton'
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
@@ -398,6 +399,7 @@ export function AppRail({
               />
             </RailItem>
           ))}
+          <NkRailButton />
           {partition.more ? (
             <AppRailMoreMenu
               tabStop={tabStopItem === 'more'}
