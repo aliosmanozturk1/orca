@@ -41,7 +41,8 @@ type Override = {
   notes?: { at: number }[]
 }
 type Item = { key: string; title: string; note?: string; scope?: string; created: number }
-type Board = { projects: Job[]; items: Item[]; overrides: Record<string, Override> }
+type Live = { terminalId: string; title: string; agent: string; state: string; sessionId: string | null }
+type Board = { projects: Job[]; items: Item[]; overrides: Record<string, Override>; live?: Live[] }
 type Lane = 'simdi' | 'sirada' | 'rafta' | 'bitti'
 
 function invoke<T>(commandId: string, args?: unknown): Promise<T> {
@@ -192,6 +193,23 @@ export function IslerSection(): React.JSX.Element {
     }
   }, [])
 
+  // Open sessions change by the second; the board only every few minutes.
+  const [live, setLive] = React.useState<Live[]>([])
+  const loadLive = React.useCallback(async () => {
+    try {
+      setLive(await invoke<Live[]>('isler.live'))
+    } catch {
+      // the board load reports plugin errors; a missed live refresh is retried in 10 s
+    }
+  }, [])
+  React.useEffect(() => {
+    if (board?.live) setLive(board.live)
+  }, [board])
+  React.useEffect(() => {
+    const timer = window.setInterval(() => void loadLive(), 10_000)
+    return () => window.clearInterval(timer)
+  }, [loadLive])
+
   React.useEffect(() => {
     void load()
     const timer = window.setInterval(() => void load(), 60_000)
@@ -203,7 +221,28 @@ export function IslerSection(): React.JSX.Element {
     }
   }, [load])
 
+  const liveBySession = new Map(live.filter((a) => a.sessionId).map((a) => [a.sessionId as string, a]))
+  const liveOf = (job: Job): Live | undefined =>
+    (job.sessions ?? []).map((x) => liveBySession.get(x.id)).find(Boolean)
+  const known = new Set(
+    (board?.projects ?? []).flatMap((j) => (j.sessions ?? []).map((x) => x.id))
+  )
+  const unplaced = live.filter((a) => !a.sessionId || !known.has(a.sessionId))
+
+  const focus = async (terminalId: string): Promise<void> => {
+    try {
+      await invoke('isler.focus', { terminalId })
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : String(e))
+    }
+  }
+
   const open = async (job: Job): Promise<void> => {
+    const running = liveOf(job)
+    if (running) {
+      await focus(running.terminalId)
+      return
+    }
     setBusyKey(job.key)
     try {
       await invoke('isler.resume', { key: job.key })
@@ -217,6 +256,7 @@ export function IslerSection(): React.JSX.Element {
   const newSession = async (): Promise<void> => {
     try {
       await invoke('isler.new', { agent: 'claude' })
+      window.setTimeout(() => void loadLive(), 1500)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e))
     }
@@ -231,7 +271,8 @@ export function IslerSection(): React.JSX.Element {
   }
 
   const row = (job: Job): React.JSX.Element => {
-    const live = !job.manual && now() - (job.last_human ?? 0) < 15 * 60
+    const running = liveOf(job)
+    const live = !!running || (!job.manual && now() - (job.last_human ?? 0) < 15 * 60)
     const wait = shelves?.waitingOf(job)
     const line = wait && job.next ? job.next : job.where
     return (
@@ -255,7 +296,7 @@ export function IslerSection(): React.JSX.Element {
           <span className="flex h-5 items-center gap-1.5">
             <span className="min-w-0 flex-1 truncate font-medium">{job.title}</span>
             <span className="shrink-0 text-2xs text-muted-foreground">
-              {busyKey === job.key ? 'açılıyor…' : ago(shelves?.touched(job))}
+              {busyKey === job.key ? 'açılıyor…' : running ? 'açık' : ago(shelves?.touched(job))}
             </span>
           </span>
           {line ? (
@@ -265,6 +306,33 @@ export function IslerSection(): React.JSX.Element {
       </button>
     )
   }
+
+  const liveRow = (a: Live): React.JSX.Element => (
+    <button
+      key={a.terminalId}
+      type="button"
+      onClick={() => void focus(a.terminalId)}
+      title={a.title}
+      className="worktree-agent-row-hover relative flex w-full items-center gap-1.5 rounded-md py-1 pl-3 pr-2 text-left text-[13px]"
+    >
+      <span aria-hidden className="flex h-5 shrink-0 items-center">
+        <span
+          className={cn(
+            'size-1.5 rounded-full',
+            a.state === 'working'
+              ? 'animate-pulse bg-emerald-500'
+              : a.state === 'blocked' || a.state === 'waiting'
+                ? 'bg-amber-500'
+                : 'bg-emerald-500'
+          )}
+        />
+      </span>
+      <span className="min-w-0 flex-1 truncate font-medium">{a.title}</span>
+      <span className="shrink-0 text-2xs text-muted-foreground">
+        {a.state === 'working' ? 'çalışıyor' : a.state === 'blocked' || a.state === 'waiting' ? 'seni bekliyor' : 'açık'}
+      </span>
+    </button>
+  )
 
   const group = (title: string, jobs: Job[], tone?: string): React.JSX.Element | null =>
     jobs.length ? (
@@ -346,6 +414,14 @@ export function IslerSection(): React.JSX.Element {
             <div className="px-3 py-1.5 text-2xs text-muted-foreground">Yükleniyor…</div>
           ) : (
             <>
+              {unplaced.length ? (
+                <div className="mt-1">
+                  <div className="px-3 pb-0.5 pt-1 text-2xs font-semibold text-muted-foreground">
+                    Açık <span className="font-normal">{unplaced.length}</span>
+                  </div>
+                  {unplaced.map(liveRow)}
+                </div>
+              ) : null}
               {group('Şimdi', shelves.now)}
               {group('Senden bekliyor', shelves.waiting, 'text-amber-600 dark:text-amber-400')}
               {shelves.next.length ? (
