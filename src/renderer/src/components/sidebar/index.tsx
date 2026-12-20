@@ -38,6 +38,7 @@ import {
 } from './sidebar-lazy-sections'
 import { LoadingMarker, SidebarLoadingBoundary, SidebarLoadingStatus } from './SidebarLoadingStatus'
 import { SidebarActivityBody, ThreadsSection } from './sidebar-activity-body'
+import { IslerSection } from './nk-isler/IslerSection'
 import { LocalGitToolchainScanBanner } from '../repo/toolchain/LocalGitToolchainScanBanner'
 import { SeveredTerminalDaemonBanner } from '../maintenance/terminal-daemon/SeveredTerminalDaemonBanner'
 import { StalledTerminalDaemonBanner } from '../maintenance/terminal-daemon/StalledTerminalDaemonBanner'
@@ -362,6 +363,7 @@ function Sidebar({
                       {sectionOrder.map((section) =>
                         rowsMounted || section === 'threads' ? sections[section] : null
                       )}
+                      {rowsMounted ? <IslerSection key="nk-isler" /> : null}
                     </>
                   )}
                 </SidebarContentViewport>
