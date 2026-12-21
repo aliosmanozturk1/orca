@@ -96,6 +96,23 @@ export function useBoard() {
       else await newSession()
     })
 
+  const rename = async (job: Job, title: string): Promise<void> => {
+    const name = title.trim()
+    if (!name || name === job.title) return
+    try {
+      if (job.manual) {
+        const item = await board.setItem(job.key, { title: name })
+        setData((d) => (d ? { ...d, items: d.items.map((i) => (i.key === job.key ? item : i)) } : d))
+      } else {
+        const o = await board.setProject(job.key, { title: name })
+        setData((d) => (d ? { ...d, overrides: { ...d.overrides, [job.key]: o } } : d))
+      }
+      toast.message('Ad değiştirildi')
+    } catch (e) {
+      toast.error(message(e))
+    }
+  }
+
   const setLane = async (job: Job, lane: Lane): Promise<void> => {
     try {
       const o = await board.setProject(job.key, { lane })
@@ -134,6 +151,7 @@ export function useBoard() {
     loadLive,
     run,
     openJob,
+    rename,
     setLane,
     flipScope
   }
@@ -328,6 +346,19 @@ export function JobDetail({ api, job }: { api: BoardApi; job: Job }): React.JSX.
   const lane = api.shelves?.laneOf(job)
   return (
     <div className="text-xs leading-5">
+      <label className="mb-2 flex items-center gap-1.5">
+        <span className="shrink-0 text-muted-foreground">Ad</span>
+        <input
+          key={job.key + job.title}
+          defaultValue={job.title}
+          onBlur={(e) => void api.rename(job, e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+          }}
+          aria-label="İşin adı"
+          className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs font-medium outline-none hover:border-border focus:border-foreground/40"
+        />
+      </label>
       {job.where ? <p className="m-0 text-[13px] leading-6">{job.where}</p> : null}
       {job.next ? (
         <p className="m-0 mt-2 rounded-md bg-worktree-sidebar-accent px-2.5 py-1.5 text-[13px] leading-6">

@@ -35,6 +35,8 @@ export type Override = {
   scope?: string
   hidden?: boolean
   pinned?: boolean
+  /** A name Ali gave the job; wins over the summary's. */
+  title?: string
   notes?: { text: string; at: number }[]
 }
 export type Item = { key: string; title: string; note?: string; scope?: string; area?: string; created: number }
@@ -136,7 +138,7 @@ export function shelve(b: Board, scope: string) {
     last_human: i.created,
     last_active: i.created
   }))
-  const jobs = [...b.projects, ...manual].filter(
+  const jobs = [...b.projects.map((j) => (ov(j.key).title ? { ...j, title: ov(j.key).title as string } : j)), ...manual].filter(
     (j) => !ov(j.key).hidden && (!scope || scopeOf(b, j) === scope)
   )
   const lanes = new Map<string, Lane>()

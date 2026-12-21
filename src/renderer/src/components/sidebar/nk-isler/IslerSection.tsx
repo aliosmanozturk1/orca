@@ -148,7 +148,8 @@ export function IslerSection(): React.JSX.Element {
   const jobBySessionTitle = React.useMemo(() => {
     const map = new Map<string, string>()
     for (const job of api.data?.projects ?? []) {
-      for (const s of job.sessions ?? []) if (s.title && !map.has(s.title)) map.set(s.title, job.title)
+      const name = api.data?.overrides[job.key]?.title || job.title
+      for (const s of job.sessions ?? []) if (s.title && !map.has(s.title)) map.set(s.title, name)
     }
     return map
   }, [api.data])
