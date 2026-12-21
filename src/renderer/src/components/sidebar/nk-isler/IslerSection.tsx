@@ -7,7 +7,15 @@ import { toast } from 'sonner'
 import { cn } from '@/lib/class-names'
 import { SidebarSectionHeader } from '../SidebarSectionHeader'
 import { ago, board, nowSec, type Job } from './nk-board'
-import { focusTerminal, folderName, moveSession, newSession, type LiveAgent, type MoveMode } from './nk-orca'
+import {
+  bareTitle,
+  focusTerminal,
+  folderName,
+  moveSession,
+  newSession,
+  type LiveAgent,
+  type MoveMode
+} from './nk-orca'
 import { JobDetail, SCOPES, iconButton, message, smallButton, useBoard, usePersisted } from './nk-ui'
 
 const MOVE_OPTIONS: { mode: MoveMode; label: string; hint: string }[] = [
@@ -153,9 +161,10 @@ export function IslerSection(): React.JSX.Element {
     }
     return map
   }, [api.data])
-  const liveTitle = (a: LiveAgent): string => {
-    const bare = a.title.replace(/\s*\|[^|]*$/, '').trim()
-    return jobBySessionTitle.get(bare) ?? jobBySessionTitle.get(a.title) ?? bare
+  /** The job's name, and the agent's own name below it when they differ (the tab shows the latter). */
+  const liveTitle = (a: LiveAgent): { job: string | null; agent: string } => {
+    const bare = bareTitle(a.title)
+    return { job: jobBySessionTitle.get(bare) ?? jobBySessionTitle.get(a.title) ?? null, agent: bare }
   }
 
   const liveRow = (a: LiveAgent): React.JSX.Element => {
@@ -179,7 +188,12 @@ export function IslerSection(): React.JSX.Element {
                 )}
               />
             </span>
-            <span className="min-w-0 flex-1 truncate font-medium">{liveTitle(a)}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{liveTitle(a).job ?? liveTitle(a).agent}</span>
+              {liveTitle(a).job && liveTitle(a).job !== liveTitle(a).agent ? (
+                <span className="block truncate text-2xs text-muted-foreground">{liveTitle(a).agent}</span>
+              ) : null}
+            </span>
             <span className="shrink-0 text-2xs text-muted-foreground group-hover/live:invisible">
               {a.state === 'working' ? 'çalışıyor' : waiting ? 'seni bekliyor' : 'açık'}
             </span>

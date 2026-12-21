@@ -89,8 +89,43 @@ async function runHidden(home: PsWorktree, command: string): Promise<void> {
  * Continue an earlier agent session in Orca, on the machine and in the folder it ran in. A session moved
  * into a project (see moveSession) opens there instead, or is brought forward if it is already open.
  */
+/** Orca appends the folder to an agent's name ("… | Desktop"). */
+export function bareTitle(title: string): string {
+  return title.replace(/\s*\|[^|]*$/, '').trim()
+}
+
+function sameName(a: string, b: string): boolean {
+  const x = bareTitle(a).slice(0, 48)
+  const y = bareTitle(b).slice(0, 48)
+  return x.length > 3 && y.length > 3 && (x.startsWith(y) || y.startsWith(x))
+}
+
+/** A terminal of the home workspace already running this session, so a click does not open a second copy. */
+async function openTerminalFor(home: PsWorktree, s: Session): Promise<string | null> {
+  const agent = (home.agents ?? []).find(
+    (a) =>
+      a.address &&
+      a.hasLivePty !== false &&
+      (a.agentType ?? '') === s.tool &&
+      sameName(a.conversationName || a.displayName || a.taskTitle || a.prompt || '', s.title)
+  )
+  if (agent?.address) return agent.address
+  // Sessions on the mini run over ssh, which Orca does not see as an agent; their tab carries the title.
+  const { terminals } = await callRuntimeRpc<{ terminals: { handle: string; title: string | null }[] }>(
+    LOCAL,
+    'terminal.list',
+    { worktree: `id:${home.worktreeId}`, includeVisualLayouts: false, includePreview: false }
+  )
+  return terminals.find((t) => t.title && sameName(t.title, s.title) && s.machine === 'mini')?.handle ?? null
+}
+
 export async function resumeSession(s: Session, moves?: Record<string, Move>): Promise<void> {
   const home = await homeWorkspace()
+  const open = await openTerminalFor(home, s).catch(() => null)
+  if (open) {
+    await focusTerminal(open)
+    return
+  }
   if (moves?.[s.id]) {
     await runHidden(home, `python3 ~/.nerede-kaldim/nk-move-session.py --open ${quote(s.id)}`)
     return
@@ -98,7 +133,7 @@ export async function resumeSession(s: Session, moves?: Record<string, Move>): P
   const cwd = s.cwd.replace(/^~(?=\/|$)/, homeDir(home))
   const resume =
     s.tool === 'codex'
-      ? `${s.via === 'work' ? 'codex-work' : 'codex'} resume ${s.id}`
+      ? `${s.via === 'work' ? 'CODEX_HOME=~/.codex-work ' : ''}codex resume ${s.id}`
       : `claude --resume ${s.id}`
   if (s.machine === 'mini') {
     await runInTerminal(home, `ssh -t ${MINI_SSH} ${quote(`cd ${quote(cwd)} && ${resume}`)}`, s.title)
