@@ -39,6 +39,10 @@ function kickerPlist(root: string): string {
 `
 }
 
+// The kicker must never be bootstrapped by Orca: launchd attributes a job to whoever bootstraps
+// it, transitively, so a kicker Orca started would tie the terminal service to Orca again. It is
+// loaded at login from ~/Library/LaunchAgents, or by the installer's loader applet; until then the
+// caller keeps the direct bootstrap.
 async function ensureKicker(root: string, domain: string): Promise<boolean> {
   await mkdir(join(root, 'queue'), { recursive: true, mode: 0o700 })
   await mkdir(join(root, 'results'), { recursive: true, mode: 0o700 })
@@ -48,28 +52,16 @@ async function ensureKicker(root: string, domain: string): Promise<boolean> {
     await writeFile(script, SCRIPT, { mode: 0o700 })
   }
   const plist = join(root, `${KICKER_LABEL}.plist`)
-  const wanted = kickerPlist(root)
-  const changed = (await readFile(plist, 'utf8').catch(() => '')) !== wanted
-  if (changed) {
-    await writeFile(plist, wanted, { mode: 0o600 })
+  if ((await readFile(plist, 'utf8').catch(() => '')) !== kickerPlist(root)) {
+    await writeFile(plist, kickerPlist(root), { mode: 0o600 })
   }
-  const service = `${domain}/${KICKER_LABEL}`
-  const loaded =
-    (await runProcess({ program: '/bin/launchctl', args: ['print', service], timeoutMs: 5_000, maxOutputBytes: 65536 }))
-      .code === 0
-  if (loaded && !changed) {
-    return true
-  }
-  if (loaded) {
-    await runProcess({ program: '/bin/launchctl', args: ['bootout', service], timeoutMs: 5_000, maxOutputBytes: 8192 })
-  }
-  const boot = await runProcess({
+  const printed = await runProcess({
     program: '/bin/launchctl',
-    args: ['bootstrap', domain, plist],
+    args: ['print', `${domain}/${KICKER_LABEL}`],
     timeoutMs: 5_000,
-    maxOutputBytes: 8192
+    maxOutputBytes: 65536
   })
-  return boot.code === 0
+  return printed.code === 0
 }
 
 /** Bootstrap the job through the kicker; null when the kicker is unavailable (caller bootstraps directly). */
