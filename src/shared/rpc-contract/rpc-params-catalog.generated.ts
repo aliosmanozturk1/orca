@@ -777,6 +777,7 @@ import {
   McpServersList
 } from './mcp-servers-params'
 import { NativeChatSession, NativeChatUnsubscribe } from './native-chat/native-chat-params'
+import { NkBoardParams } from './nk/nk-board-params'
 import {
   NotificationGetMissedSinceParams,
   NotificationPushCoverageParams,
@@ -2246,6 +2247,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'nativeChat.unsubscribe': NativeChatUnsubscribe,
   'network.browserTunnel': BrowserNetworkTunnelAttachParams,
   'network.portForward': NetworkPortForwardAttachParams,
+  'nk.board': NkBoardParams,
   'notifications.getMissedSince': NotificationGetMissedSinceParams,
   'notifications.pushCoverage': NotificationPushCoverageParams,
   'notifications.registerPush': NotificationRegisterPushParams,
