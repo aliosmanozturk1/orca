@@ -106,6 +106,7 @@ export const PAIRED_DESKTOP_METHODS = [
   'terminal.setAutoRestoreFit',
   // Nerede Kaldım fork: the board server, read through this Mac (see methods/nk/nk-board.ts).
   'nk.board',
+  'nk.resume',
   // The desktop's own repo icons, as small data URLs.
   'sidebarInputs.repoIcons',
   ...MOBILE_MANAGED_SERVER_RPC_METHODS,

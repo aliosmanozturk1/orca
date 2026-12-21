@@ -15,3 +15,15 @@ export const NkBoardParams = lazyZodSchema(() =>
     body: z.unknown().optional()
   })
 )
+
+/** An agent session from the board, to continue on the desktop (or bring forward if it is open). */
+export const NkResumeParams = lazyZodSchema(() =>
+  z.object({
+    tool: z.enum(['claude', 'codex']),
+    id: z.string().regex(/^[0-9A-Za-z-]{8,64}$/),
+    title: z.string().max(300),
+    cwd: z.string().max(1000),
+    machine: z.enum(['air', 'mini']),
+    via: z.string().max(40).nullable().optional()
+  })
+)
