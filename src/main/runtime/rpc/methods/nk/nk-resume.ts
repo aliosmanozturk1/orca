@@ -82,7 +82,9 @@ export const NK_RESUME_METHODS = [
       const cwd = s.cwd.replace(/^~(?=\/|$)/, HOME)
       // A session of this Mac resumes the way Orca resumes its own, so Orca knows it as an agent and
       // brings it back after a restart: in the project of its folder, or the home workspace.
-      if (s.machine === 'air' && s.path) {
+      const workCodex = s.via === 'work' || (s.path ?? '').includes('/.codex-work/')
+      // ~/.codex-work stays on the plain terminal: see isWorkCodex in the renderer's nk-orca.ts.
+      if (s.machine === 'air' && s.path && !(s.tool === 'codex' && workCodex)) {
         const target =
           (ps.worktrees ?? []).find((w) => (!w.hostId || w.hostId === 'local') && w.path === cwd) ??
           (cwd === home.path ? home : null)
@@ -106,7 +108,7 @@ export const NK_RESUME_METHODS = [
       }
       const resume =
         s.tool === 'codex'
-          ? `${s.via === 'work' ? 'CODEX_HOME=~/.codex-work ' : ''}codex resume ${s.id}`
+          ? `${workCodex ? 'CODEX_HOME=~/.codex-work ' : ''}codex resume ${s.id}`
           : `claude --resume ${s.id}`
       const command =
         s.machine === 'mini'

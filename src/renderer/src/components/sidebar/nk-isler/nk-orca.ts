@@ -97,9 +97,10 @@ async function runHidden(home: PsWorktree, command: string): Promise<void> {
  */
 async function resumeAsOrcaAgent(home: PsWorktree, s: Session): Promise<boolean> {
   if (s.machine === 'mini' || (s.tool !== 'claude' && s.tool !== 'codex')) return false
-  // ~/.codex-work sessions need their transcript path: the fork's main process trusts ~/.codex-* homes
-  // (codex-session-resume-home.ts) and picks the account by where the transcript lives.
-  if (s.tool === 'codex' && !s.path) return false
+  // ~/.codex-work sessions keep the plain `CODEX_HOME=… codex resume` terminal: once such a pane's
+  // Codex exits, Orca records the pane as the system account and ensureAgentSession would start a
+  // fresh Codex in ~/.codex there. The terminal service now outlives Orca, so the plain terminal lasts.
+  if (s.tool === 'codex' && (!s.path || isWorkCodex(s))) return false
   const cwd = s.cwd.replace(/^~(?=\/|$)/, homeDir(home))
   const { worktrees } = await callRuntimeRpc<{ worktrees: PsWorktree[] }>(LOCAL, 'worktree.ps', {})
   const target =
@@ -116,6 +117,10 @@ async function resumeAsOrcaAgent(home: PsWorktree, s: Session): Promise<boolean>
   activateAndRevealWorktree(target.worktreeId)
   await focusTerminal(answer.terminal.handle)
   return true
+}
+
+function isWorkCodex(s: Session): boolean {
+  return s.via === 'work' || (s.path ?? '').includes('/.codex-work/')
 }
 
 /** Orca appends the folder to an agent's name ("… | Desktop"). */
@@ -165,7 +170,7 @@ export async function resumeSession(s: Session, moves?: Record<string, Move>): P
   const cwd = s.cwd.replace(/^~(?=\/|$)/, homeDir(home))
   const resume =
     s.tool === 'codex'
-      ? `${s.via === 'work' ? 'CODEX_HOME=~/.codex-work ' : ''}codex resume ${s.id}`
+      ? `${isWorkCodex(s) ? 'CODEX_HOME=~/.codex-work ' : ''}codex resume ${s.id}`
       : `claude --resume ${s.id}`
   if (s.machine === 'mini') {
     await runInTerminal(home, `ssh -t ${MINI_SSH} ${quote(`cd ${quote(cwd)} && ${resume}`)}`, s.title)
