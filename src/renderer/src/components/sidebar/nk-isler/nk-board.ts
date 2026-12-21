@@ -14,6 +14,8 @@ export type Session = {
   via?: string | null
   last_active?: number
   turns?: number
+  /** The transcript file on its machine; Orca's own resume pins the account (e.g. ~/.codex-work) by it. */
+  path?: string
 }
 export type Job = {
   key: string

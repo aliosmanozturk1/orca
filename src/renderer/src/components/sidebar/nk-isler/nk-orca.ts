@@ -89,6 +89,32 @@ async function runHidden(home: PsWorktree, command: string): Promise<void> {
  * Continue an earlier agent session in Orca, on the machine and in the folder it ran in. A session moved
  * into a project (see moveSession) opens there instead, or is brought forward if it is already open.
  */
+/**
+ * A session of this Mac, resumed the way Orca resumes its own (terminal.ensureAgentSession): Orca then
+ * knows it as an agent session, brings it back after a restart, and answers with the open terminal
+ * when it already runs. It opens in the project whose folder it ran in, or the home workspace for
+ * ~/Desktop; anywhere else it falls back to a plain terminal (false).
+ */
+async function resumeAsOrcaAgent(home: PsWorktree, s: Session): Promise<boolean> {
+  if (s.machine === 'mini' || (s.tool !== 'claude' && s.tool !== 'codex')) return false
+  const cwd = s.cwd.replace(/^~(?=\/|$)/, homeDir(home))
+  const { worktrees } = await callRuntimeRpc<{ worktrees: PsWorktree[] }>(LOCAL, 'worktree.ps', {})
+  const target =
+    worktrees.find((w) => (!w.hostId || w.hostId === 'local') && w.path === cwd) ??
+    (cwd === home.path ? home : null)
+  if (!target) return false
+  const answer = await callRuntimeRpc<{ terminal: { handle: string } }>(LOCAL, 'terminal.ensureAgentSession', {
+    kind: 'explicit',
+    worktree: `id:${target.worktreeId}`,
+    agent: s.tool,
+    providerSession: { key: 'session_id', id: s.id, ...(s.path ? { transcriptPath: s.path } : {}) },
+    presentation: 'focused'
+  })
+  activateAndRevealWorktree(target.worktreeId)
+  await focusTerminal(answer.terminal.handle)
+  return true
+}
+
 /** Orca appends the folder to an agent's name ("… | Desktop"). */
 export function bareTitle(title: string): string {
   return title.replace(/\s*\|[^|]*$/, '').trim()
@@ -128,6 +154,9 @@ export async function resumeSession(s: Session, moves?: Record<string, Move>): P
   }
   if (moves?.[s.id]) {
     await runHidden(home, `python3 ~/.nerede-kaldim/nk-move-session.py --open ${quote(s.id)}`)
+    return
+  }
+  if (await resumeAsOrcaAgent(home, s)) {
     return
   }
   const cwd = s.cwd.replace(/^~(?=\/|$)/, homeDir(home))
