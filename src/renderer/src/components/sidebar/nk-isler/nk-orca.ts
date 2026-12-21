@@ -112,3 +112,35 @@ export async function newSession(): Promise<void> {
     launchSource: 'sidebar'
   })
 }
+
+export type MoveMode = 'project' | 'mini-project' | 'mini'
+
+/**
+ * Moves an open project-less agent session somewhere permanent with ~/.nerede-kaldim/nk-move-session.py,
+ * in a visible terminal so each step shows. The script closes the old terminal before resuming.
+ */
+export async function moveSession(agent: LiveAgent, mode: MoveMode, name: string): Promise<void> {
+  const home = await homeWorkspace()
+  const args = [
+    '--mode', mode,
+    '--tool', agent.agent,
+    '--title', agent.title,
+    '--cwd', home.path,
+    '--terminal', agent.terminalId,
+    ...(mode === 'mini' ? [] : ['--name', name])
+  ].map(quote)
+  await runInTerminal(home, `python3 ~/.nerede-kaldim/nk-move-session.py ${args.join(' ')}`, 'Oturumu taşı')
+}
+
+/** A folder name from a session title: lower case, ASCII, dashes. */
+export function folderName(title: string): string {
+  const map: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' }
+  return title
+    .replace(/\s*\|[^|]*$/, '')
+    .toLocaleLowerCase('tr')
+    .replace(/[çğıöşüâîû]/g, (c) => map[c] ?? c)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
+}
+

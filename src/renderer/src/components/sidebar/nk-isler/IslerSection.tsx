@@ -2,13 +2,19 @@
 // sessions and jobs from the Nerede Kaldım board) on shelves; the full board opens from the app rail.
 // Orca's own code only mounts this; everything else lives in this folder.
 import React from 'react'
-import { ChevronRight, Plus, RefreshCw } from 'lucide-react'
+import { ChevronRight, MoreHorizontal, Plus, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/class-names'
 import { SidebarSectionHeader } from '../SidebarSectionHeader'
 import { ago, board, nowSec, type Job } from './nk-board'
-import { focusTerminal, newSession, type LiveAgent } from './nk-orca'
-import { JobDetail, SCOPES, iconButton, message, useBoard, usePersisted } from './nk-ui'
+import { focusTerminal, folderName, moveSession, newSession, type LiveAgent, type MoveMode } from './nk-orca'
+import { JobDetail, SCOPES, iconButton, message, smallButton, useBoard, usePersisted } from './nk-ui'
+
+const MOVE_OPTIONS: { mode: MoveMode; label: string; hint: string }[] = [
+  { mode: 'mini-project', label: "Mac mini'de projeye çevir", hint: "Mini'de çalışır, Air'deki Orca'dan devam edersin" },
+  { mode: 'project', label: "Bu Mac'te projeye çevir", hint: 'Kalıcı proje olur, Projeler listesine girer' },
+  { mode: 'mini', label: "Mac mini'de devam et", hint: 'Proje açmadan, mini’de ~/Desktop’ta sürer' }
+]
 
 const MIN_HEIGHT = 120
 const DEFAULT_HEIGHT = 380
@@ -58,6 +64,18 @@ function useResizableHeight() {
 export function IslerSection(): React.JSX.Element {
   const api = useBoard()
   const [openKey, setOpenKey] = React.useState<string | null>(null)
+  const [moveFor, setMoveFor] = React.useState<string | null>(null)
+  const [moveMode, setMoveMode] = React.useState<MoveMode>('mini-project')
+  const [moveName, setMoveName] = React.useState('')
+  const startMove = async (a: LiveAgent): Promise<void> => {
+    setMoveFor(null)
+    try {
+      await moveSession(a, moveMode, moveName.trim())
+      window.setTimeout(() => void api.loadLive(), 8000)
+    } catch (e) {
+      toast.error(message(e))
+    }
+  }
   const [folded, setFolded] = usePersisted('nk-isler-folded', '0')
   const [shown, setShown] = React.useState<Record<string, boolean>>({})
   const resize = useResizableHeight()
@@ -128,27 +146,97 @@ export function IslerSection(): React.JSX.Element {
 
   const liveRow = (a: LiveAgent): React.JSX.Element => {
     const waiting = a.state === 'blocked' || a.state === 'waiting'
+    const movable = a.agent === 'codex' || a.agent === 'claude'
+    const isOpen = moveFor === a.terminalId
     return (
-      <button
-        key={a.terminalId}
-        type="button"
-        onClick={() => void focusTerminal(a.terminalId).catch((e) => toast.error(message(e)))}
-        title={a.title}
-        className="worktree-agent-row-hover relative flex w-full items-center gap-1.5 rounded-md py-1 pl-3 pr-2 text-left text-[13px]"
-      >
-        <span aria-hidden className="flex h-5 shrink-0 items-center">
-          <span
-            className={cn(
-              'size-1.5 rounded-full',
-              a.state === 'working' ? 'animate-pulse bg-emerald-500' : waiting ? 'bg-amber-500' : 'bg-emerald-500'
-            )}
-          />
-        </span>
-        <span className="min-w-0 flex-1 truncate font-medium">{a.title}</span>
-        <span className="shrink-0 text-2xs text-muted-foreground">
-          {a.state === 'working' ? 'çalışıyor' : waiting ? 'seni bekliyor' : 'açık'}
-        </span>
-      </button>
+      <div key={a.terminalId}>
+        <div className="group/live relative flex items-center">
+          <button
+            type="button"
+            onClick={() => void focusTerminal(a.terminalId).catch((e) => toast.error(message(e)))}
+            title={a.title}
+            className="worktree-agent-row-hover relative flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 pl-3 pr-7 text-left text-[13px]"
+          >
+            <span aria-hidden className="flex h-5 shrink-0 items-center">
+              <span
+                className={cn(
+                  'size-1.5 rounded-full',
+                  a.state === 'working' ? 'animate-pulse bg-emerald-500' : waiting ? 'bg-amber-500' : 'bg-emerald-500'
+                )}
+              />
+            </span>
+            <span className="min-w-0 flex-1 truncate font-medium">{a.title}</span>
+            <span className="shrink-0 text-2xs text-muted-foreground group-hover/live:invisible">
+              {a.state === 'working' ? 'çalışıyor' : waiting ? 'seni bekliyor' : 'açık'}
+            </span>
+          </button>
+          {movable ? (
+            <button
+              type="button"
+              aria-label="Oturumu taşı"
+              title="Projeye çevir ya da Mac mini'ye taşı"
+              onClick={() => {
+                setMoveFor(isOpen ? null : a.terminalId)
+                setMoveName(folderName(a.title))
+                setMoveMode('mini-project')
+              }}
+              className={cn(
+                iconButton,
+                'absolute right-1 opacity-0 group-hover/live:opacity-100 focus-visible:opacity-100',
+                isOpen && 'opacity-100'
+              )}
+            >
+              <MoreHorizontal className="size-3.5" />
+            </button>
+          ) : null}
+        </div>
+        {isOpen ? (
+          <div className="mx-2 mb-1.5 rounded-md border border-border px-2.5 py-2 text-2xs">
+            {MOVE_OPTIONS.map((o) => (
+              <label key={o.mode} className="flex cursor-pointer items-start gap-1.5 py-0.5">
+                <input
+                  type="radio"
+                  name={`move-${a.terminalId}`}
+                  checked={moveMode === o.mode}
+                  onChange={() => setMoveMode(o.mode)}
+                  className="mt-0.5"
+                />
+                <span>
+                  <span className="text-xs font-medium">{o.label}</span>
+                  <span className="block text-muted-foreground">{o.hint}</span>
+                </span>
+              </label>
+            ))}
+            {moveMode !== 'mini' ? (
+              <label className="mt-1.5 block">
+                <span className="text-muted-foreground">Proje klasörü: Projects/Personal/</span>
+                <input
+                  value={moveName}
+                  onChange={(e) => setMoveName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void startMove(a)
+                  }}
+                  className="mt-0.5 w-full rounded border border-border bg-transparent px-1.5 py-0.5 text-xs outline-none focus:border-foreground/40"
+                  aria-label="Proje klasörünün adı"
+                />
+              </label>
+            ) : null}
+            <div className="mt-2 flex gap-1.5">
+              <button
+                type="button"
+                className={smallButton}
+                disabled={moveMode !== 'mini' && !moveName.trim()}
+                onClick={() => void startMove(a)}
+              >
+                Taşı
+              </button>
+              <button type="button" className={smallButton} onClick={() => setMoveFor(null)}>
+                Vazgeç
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
     )
   }
 
