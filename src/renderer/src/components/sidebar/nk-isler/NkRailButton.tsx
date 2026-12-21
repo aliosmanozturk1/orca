@@ -9,7 +9,15 @@ import {
   RailItem
 } from '@/components/app-rail/AppRailButton'
 import { NkShellPortal } from './NkBoardPage'
-import { appUrl, openInOrcaBrowser, setNkPage, useNkPage, useShellApps, type ShellApp } from './nk-shell'
+import {
+  appUrl,
+  openInOrcaBrowser,
+  setNkPage,
+  useNkPage,
+  useShellApps,
+  useShellFileBridge,
+  type ShellApp
+} from './nk-shell'
 import { message } from './nk-ui'
 
 const ICONS: Record<string, LucideIcon> = {
@@ -35,6 +43,7 @@ function open(app: ShellApp, current: string | null): void {
 export function NkRailButton(): React.JSX.Element {
   const current = useNkPage()
   const apps = useShellApps()
+  useShellFileBridge()
   const ref = React.useRef<HTMLDivElement | null>(null)
   return (
     <div ref={ref} className="flex flex-col items-center gap-3.5">

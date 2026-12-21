@@ -3,6 +3,7 @@
 import React from 'react'
 import { openWorkspaceBrowserTab } from '@/lib/browser/workspace/workspace-browser-tab-open'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { boardServer } from './nk-board'
 import { homeWorkspace } from './nk-orca'
 
@@ -41,6 +42,41 @@ export function appUrl(app: ShellApp): string {
   return new URL(app.url, boardServer() + '/').toString()
 }
 
+/** The URL a shell page loads, marked so the page knows Orca can open files for it. */
+export function frameUrl(app: ShellApp): string {
+  const url = new URL(appUrl(app))
+  url.searchParams.set('in', 'orca')
+  return url.toString()
+}
+
+// Shell pages on the board server may ask Orca to open a model file in its default app (the slicer) or
+// show it in Finder. Only model files under this Mac's home folder are accepted.
+const OPENABLE = /\.(stl|3mf)$/i
+export function useShellFileBridge(): void {
+  React.useEffect(() => {
+    const onMessage = (e: MessageEvent): void => {
+      let origin: string
+      try {
+        origin = new URL(boardServer()).origin
+      } catch {
+        return
+      }
+      const data = e.data as { type?: string; path?: unknown } | null
+      if (e.origin !== origin || !data || typeof data.path !== 'string') return
+      const path = data.path
+      const home = path.match(/^\/Users\/[^/]+\//)
+      if (!home || path.includes('/../') || !OPENABLE.test(path)) return
+      if (data.type === 'nk-open-file') {
+        void window.api.shell.openFilePath(path, LOCAL_EXECUTION_HOST_ID)
+      } else if (data.type === 'nk-reveal-file') {
+        void window.api.shell.openInFileManager(path, LOCAL_EXECUTION_HOST_ID)
+      }
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [])
+}
+
 function cached(): ShellApp[] {
   try {
     const list = JSON.parse(localStorage.getItem(CACHE_KEY) ?? '') as ShellApp[]
@@ -50,7 +86,7 @@ function cached(): ShellApp[] {
   }
 }
 
-/** The app list, shown from the last copy at once and refreshed from the mini on mount and every 10 minutes. */
+/** The app list, shown from the last copy at once and refreshed from the mini on mount, focus and every 10 minutes. */
 export function useShellApps(): ShellApp[] {
   const [apps, setApps] = React.useState<ShellApp[]>(cached)
   React.useEffect(() => {
@@ -68,7 +104,12 @@ export function useShellApps(): ShellApp[] {
     }
     void load()
     const timer = window.setInterval(() => void load(), 10 * 60_000)
-    return () => window.clearInterval(timer)
+    const onFocus = (): void => void load()
+    window.addEventListener('focus', onFocus)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', onFocus)
+    }
   }, [])
   return apps
 }

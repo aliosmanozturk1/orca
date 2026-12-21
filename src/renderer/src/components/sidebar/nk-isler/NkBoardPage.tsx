@@ -7,7 +7,7 @@ import { cn } from '@/lib/class-names'
 import { ago, board, nowSec, type Job } from './nk-board'
 import { focusTerminal, newSession, type LiveAgent } from './nk-orca'
 import { Capture, JobDetail, SCOPES, iconButton, message, smallButton, useBoard } from './nk-ui'
-import { BOARD_APP_ID, appUrl, openInOrcaBrowser, setNkPage, useNkPage, type ShellApp } from './nk-shell'
+import { BOARD_APP_ID, appUrl, frameUrl, openInOrcaBrowser, setNkPage, useNkPage, type ShellApp } from './nk-shell'
 
 function Card({
   job,
@@ -320,7 +320,7 @@ function AppFramePage({ frame, app }: { frame: Frame; app: ShellApp }): React.JS
       </header>
       <iframe
         key={nonce}
-        src={url}
+        src={frameUrl(app)}
         title={app.title}
         allow="microphone; clipboard-read; clipboard-write; fullscreen"
         className="min-h-0 w-full flex-1 border-0 bg-background"

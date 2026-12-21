@@ -15,6 +15,8 @@ The patch is kept small so it rebases onto new Orca releases cleanly:
     `/api/apps` (`data/apps.json` on the mini). `open: native` is built in (the board), `frame` opens
     the site as a full page over the main area, `tab` opens it in an Orca browser tab (for sites that
     refuse to be framed). The same list is the phone home page at `/home`.
+    Framed pages get `?in=orca`; they may post `nk-open-file` / `nk-reveal-file` with an STL/3MF path under
+    /Users to open it in its default app (the slicer) or show it in Finder.
   - `nk-board.ts`: the Nerede Kaldım board server (jobs, ideas, dumps, Whisper) and shelving rules.
   - `nk-orca.ts`: Orca actions through its own runtime calls (`worktree.ps`, `terminal.focus`,
     `terminal.create`) and its new-agent launcher (`launchAgentInNewTabWithOutcome`).
