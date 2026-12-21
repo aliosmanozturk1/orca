@@ -12,7 +12,7 @@ import {
   EnsureAgentSessionParams
 } from '../../../../../shared/rpc-contract/terminal/agent-session-params'
 
-async function callerContext(
+export async function callerContext(
   context: RpcContext,
   worktree: string | undefined
 ): Promise<RuntimeAgentSessionRpcCaller> {
@@ -28,7 +28,7 @@ async function callerContext(
   }
 }
 
-function withExecutionHostAgentPresentation<T extends { presentation?: 'background' | 'focused' }>(
+export function withExecutionHostAgentPresentation<T extends { presentation?: 'background' | 'focused' }>(
   params: T,
   clientKind: 'mobile' | 'runtime' | undefined
 ): T {

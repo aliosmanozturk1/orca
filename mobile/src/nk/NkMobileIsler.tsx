@@ -75,7 +75,8 @@ export function NkMobileIsler({ hostId }: { hostId: string | undefined }) {
           title: s.title,
           cwd: s.cwd,
           machine: s.machine === 'mini' ? 'mini' : 'air',
-          via: s.via ?? null
+          via: s.via ?? null,
+          ...(s.path ? { path: s.path } : {})
         })
       )
       if (where.worktreeId) {

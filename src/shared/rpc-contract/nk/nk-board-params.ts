@@ -24,6 +24,8 @@ export const NkResumeParams = lazyZodSchema(() =>
     title: z.string().max(300),
     cwd: z.string().max(1000),
     machine: z.enum(['air', 'mini']),
-    via: z.string().max(40).nullable().optional()
+    via: z.string().max(40).nullable().optional(),
+    /** The transcript on this Mac; Orca's own resume picks the account (e.g. ~/.codex-work) by it. */
+    path: z.string().max(4000).optional()
   })
 )

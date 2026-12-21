@@ -7,6 +7,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { NkResumeParams } from '../../../../../shared/rpc-contract/nk/nk-board-params'
 import { defineMethod } from '../../core'
+import { callerContext, withExecutionHostAgentPresentation } from '../terminal/agent-session'
 
 const HOME = homedir()
 const MINI_SSH = 'macmini-local'
@@ -54,7 +55,7 @@ export const NK_RESUME_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: NkResumeParams,
-    handler: async (s) => {
+    handler: async (s, context) => {
       const ps = (await orca(['worktree', 'ps'])) as { worktrees?: PsWorktree[] }
       const home = (ps.worktrees ?? []).find(
         (w) => (!w.hostId || w.hostId === 'local') && w.path === join(HOME, 'Desktop')
@@ -79,6 +80,30 @@ export const NK_RESUME_METHODS = [
       if (open) return { worktreeId: home.worktreeId, paneKey: open.paneKey ?? null, moved: false }
 
       const cwd = s.cwd.replace(/^~(?=\/|$)/, HOME)
+      // A session of this Mac resumes the way Orca resumes its own, so Orca knows it as an agent and
+      // brings it back after a restart: in the project of its folder, or the home workspace.
+      if (s.machine === 'air' && s.path) {
+        const target =
+          (ps.worktrees ?? []).find((w) => (!w.hostId || w.hostId === 'local') && w.path === cwd) ??
+          (cwd === home.path ? home : null)
+        if (target) {
+          const worktree = `id:${target.worktreeId}`
+          await context.runtime.ensureAgentSession(
+            withExecutionHostAgentPresentation(
+              {
+                kind: 'explicit' as const,
+                worktree,
+                agent: s.tool,
+                providerSession: { key: 'session_id' as const, id: s.id, transcriptPath: s.path },
+                presentation: 'background' as const
+              },
+              context.clientKind
+            ),
+            await callerContext(context, worktree)
+          )
+          return { worktreeId: target.worktreeId, paneKey: null, moved: false }
+        }
+      }
       const resume =
         s.tool === 'codex'
           ? `${s.via === 'work' ? 'CODEX_HOME=~/.codex-work ' : ''}codex resume ${s.id}`

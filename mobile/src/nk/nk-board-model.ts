@@ -10,6 +10,7 @@ export type Session = {
   via?: string | null
   last_active?: number
   turns?: number
+  path?: string
 }
 export type Job = {
   key: string
