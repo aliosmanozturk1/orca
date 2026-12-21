@@ -132,13 +132,25 @@ function LiveStrip({ live }: { live: LiveAgent[] }): React.JSX.Element | null {
   )
 }
 
-function BoardPage({ left }: { left: number }): React.JSX.Element {
+// Orca's macOS window buttons sit at x 16, centered 18px down; the header lines up with them.
+const TITLEBAR_HEIGHT = 36
+const WINDOW_BUTTONS_END = 84
+
+type Frame = { left: number; bottom: number }
+
+function BoardPage({ frame }: { frame: Frame }): React.JSX.Element {
+  const rootRef = React.useRef<HTMLDivElement | null>(null)
   const api = useBoard()
   const [selectedKey, setSelectedKey] = React.useState<string | null>(null)
   const ideas = api.data ? api.data.ideas.filter((i) => !i.done) : []
   const s = api.shelves
   const all = s ? [...s.now, ...s.waiting, ...s.next, ...s.later, ...s.done] : []
   const selected = all.find((j) => j.key === selectedKey) ?? null
+
+  React.useEffect(() => {
+    // Keyboard focus moves into the board so no rail button keeps a focus ring and tooltip behind it.
+    rootRef.current?.focus({ preventScroll: true })
+  }, [])
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
@@ -153,15 +165,24 @@ function BoardPage({ left }: { left: number }): React.JSX.Element {
 
   return (
     <div
+      ref={rootRef}
       role="dialog"
       aria-label="Nerede kaldım"
-      className="fixed inset-y-0 right-0 z-40 flex bg-background text-foreground"
-      style={{ left }}
+      tabIndex={-1}
+      className="fixed right-0 top-0 z-[47] flex overflow-hidden bg-background text-foreground outline-none"
+      style={{ left: frame.left, bottom: frame.bottom }}
     >
-      <div className="flex min-w-0 flex-1 flex-col px-6 pt-5">
-        <header className="flex items-center gap-3">
-          <h1 className="m-0 text-lg font-semibold">Nerede kaldım</h1>
-          <div className="flex rounded-md border border-border p-0.5">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden px-6">
+        <header
+          className="flex shrink-0 items-center gap-3 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]"
+          style={{
+            height: TITLEBAR_HEIGHT + 12,
+            paddingTop: 6,
+            paddingLeft: Math.max(0, WINDOW_BUTTONS_END - frame.left - 24)
+          }}
+        >
+          <h1 className="m-0 shrink-0 text-lg font-semibold">Nerede kaldım</h1>
+          <div className="flex shrink-0 rounded-md border border-border p-0.5">
             {SCOPES.map((sc) => (
               <button
                 key={sc.id}
@@ -201,7 +222,7 @@ function BoardPage({ left }: { left: number }): React.JSX.Element {
             <X className="size-4" />
           </button>
         </header>
-        <div className="mt-4 grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4">
+        <div className="mt-2 grid shrink-0 grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4">
           <Capture api={api} />
           <div className="min-h-0 overflow-y-auto rounded-lg border border-border px-3 py-2 text-xs" style={{ maxHeight: 132 }}>
             <div className="mb-1 font-semibold text-muted-foreground">Fikirler {ideas.length}</div>
@@ -240,7 +261,7 @@ function BoardPage({ left }: { left: number }): React.JSX.Element {
         )}
       </div>
       {selected ? (
-        <aside className="flex w-[380px] shrink-0 flex-col border-l border-border px-5 pt-5">
+        <aside className="flex w-[min(380px,40%)] shrink-0 flex-col border-l border-border px-5" style={{ paddingTop: TITLEBAR_HEIGHT + 12 }}>
           <div className="flex items-start gap-2">
             <h2 className="m-0 min-w-0 flex-1 text-base font-semibold">{selected.title}</h2>
             <button type="button" aria-label="Detayı kapat" className={iconButton} onClick={() => setSelectedKey(null)}>
@@ -271,19 +292,33 @@ function BoardPage({ left }: { left: number }): React.JSX.Element {
   )
 }
 
-/** Mounted by the rail button; draws the board over everything right of the rail while open. */
+/** Mounted by the rail button; draws the board right of the rail and above the status bar while open. */
 export function NkBoardPortal({ anchor }: { anchor: React.RefObject<HTMLElement | null> }): React.JSX.Element | null {
   const open = useNkBoardOpen()
-  const [left, setLeft] = React.useState(48)
+  const [frame, setFrame] = React.useState<Frame>({ left: 40, bottom: 0 })
   React.useLayoutEffect(() => {
     if (!open) return
+    const rail = anchor.current?.closest('nav')?.parentElement ?? null
     const measure = (): void => {
-      const rail = anchor.current?.closest('[role="toolbar"]')?.parentElement ?? anchor.current
-      if (rail) setLeft(Math.round(rail.getBoundingClientRect().right))
+      if (!rail) return
+      const r = rail.getBoundingClientRect()
+      setFrame({ left: Math.round(r.right), bottom: Math.max(0, Math.round(window.innerHeight - r.bottom)) })
     }
     measure()
+    const observer = rail ? new ResizeObserver(measure) : null
+    if (rail) observer?.observe(rail)
     window.addEventListener('resize', measure)
-    return () => window.removeEventListener('resize', measure)
+    // Any other rail button opens its own page, so the board steps aside.
+    const toolbar = anchor.current?.closest('[role="toolbar"]')
+    const onRailClick = (e: Event): void => {
+      if (!anchor.current?.contains(e.target as Node)) setNkBoardOpen(false)
+    }
+    toolbar?.addEventListener('click', onRailClick, true)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+      toolbar?.removeEventListener('click', onRailClick, true)
+    }
   }, [open, anchor])
-  return open ? createPortal(<BoardPage left={left} />, document.body) : null
+  return open ? createPortal(<BoardPage frame={frame} />, document.body) : null
 }

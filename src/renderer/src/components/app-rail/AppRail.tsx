@@ -27,6 +27,7 @@ import {
 } from './app-rail-list-state'
 import { ActivityRailButton } from './ActivityRailButton'
 import { NkRailButton } from '../sidebar/nk-isler/NkRailButton'
+import { useNkBoardOpen } from '../sidebar/nk-isler/NkBoardPage'
 import { RevealCurrentRailButton } from './RevealCurrentRailButton'
 import { WorkspaceBoardRailButton } from './WorkspaceBoardRailButton'
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
@@ -67,6 +68,7 @@ export function AppRail({
 }): React.JSX.Element {
   const t = useTranslate()
   const railListState = useAppStore(selectRailListState)
+  const nkBoardOpen = useNkBoardOpen()
   const { workspacesActive, activityActive, listShowsWorkspaces, activityInbox } =
     decodeRailListState(railListState)
   const settingsActive = useAppStoreKey('activeView', (activeView) => activeView === 'settings')
@@ -364,7 +366,7 @@ export function AppRail({
                 />
               }
               label={workspacesLabel}
-              active={workspacesActive}
+              active={workspacesActive && !nkBoardOpen}
               // Expansion describes only the content actually in the list column.
               aria-expanded={listShowsWorkspaces ? listVisible : undefined}
               aria-controls={
