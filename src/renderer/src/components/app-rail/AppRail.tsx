@@ -27,7 +27,7 @@ import {
 } from './app-rail-list-state'
 import { ActivityRailButton } from './ActivityRailButton'
 import { NkRailButton } from '../sidebar/nk-isler/NkRailButton'
-import { useNkBoardOpen } from '../sidebar/nk-isler/NkBoardPage'
+import { useNkPage } from '../sidebar/nk-isler/nk-shell'
 import { RevealCurrentRailButton } from './RevealCurrentRailButton'
 import { WorkspaceBoardRailButton } from './WorkspaceBoardRailButton'
 import { isWorkspaceBoardAvailable } from '../../../../shared/settings/workspace-board-availability'
@@ -68,7 +68,7 @@ export function AppRail({
 }): React.JSX.Element {
   const t = useTranslate()
   const railListState = useAppStore(selectRailListState)
-  const nkBoardOpen = useNkBoardOpen()
+  const nkBoardOpen = useNkPage() !== null
   const { workspacesActive, activityActive, listShowsWorkspaces, activityInbox } =
     decodeRailListState(railListState)
   const settingsActive = useAppStoreKey('activeView', (activeView) => activeView === 'settings')

@@ -11,6 +11,10 @@ The patch is kept small so it rebases onto new Orca releases cleanly:
   - `NkRailButton.tsx`, `NkBoardPage.tsx`: an app-rail button that opens the full board over the main
     area (idea box with microphone, brain dump, four shelf columns, job detail with resume).
   - `nk-ui.tsx`: shared board state hook, idea box and job detail.
+  - `nk-shell.ts`: the app shell. The rail shows one button per app listed by the board server's
+    `/api/apps` (`data/apps.json` on the mini). `open: native` is built in (the board), `frame` opens
+    the site as a full page over the main area, `tab` opens it in an Orca browser tab (for sites that
+    refuse to be framed). The same list is the phone home page at `/home`.
   - `nk-board.ts`: the Nerede Kaldım board server (jobs, ideas, dumps, Whisper) and shelving rules.
   - `nk-orca.ts`: Orca actions through its own runtime calls (`worktree.ps`, `terminal.focus`,
     `terminal.create`) and its new-agent launcher (`launchAgentInNewTabWithOutcome`).

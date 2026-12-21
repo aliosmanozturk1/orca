@@ -1,29 +1,13 @@
 // Nerede Kaldım fork: the full board, opened from its app-rail button over the main area.
 import React from 'react'
 import { createPortal } from 'react-dom'
-import { Plus, RefreshCw, X } from 'lucide-react'
+import { ExternalLink, Plus, RefreshCw, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/class-names'
 import { ago, board, nowSec, type Job } from './nk-board'
 import { focusTerminal, newSession, type LiveAgent } from './nk-orca'
 import { Capture, JobDetail, SCOPES, iconButton, message, smallButton, useBoard } from './nk-ui'
-
-// ---- open state shared by the rail button and the page
-let boardOpen = false
-const listeners = new Set<() => void>()
-export function setNkBoardOpen(open: boolean): void {
-  boardOpen = open
-  listeners.forEach((l) => l())
-}
-export function useNkBoardOpen(): boolean {
-  return React.useSyncExternalStore(
-    (l) => {
-      listeners.add(l)
-      return () => listeners.delete(l)
-    },
-    () => boardOpen
-  )
-}
+import { BOARD_APP_ID, appUrl, openInOrcaBrowser, setNkPage, useNkPage, type ShellApp } from './nk-shell'
 
 function Card({
   job,
@@ -119,7 +103,7 @@ function LiveStrip({ live }: { live: LiveAgent[] }): React.JSX.Element | null {
           key={a.terminalId}
           type="button"
           onClick={() => {
-            setNkBoardOpen(false)
+            setNkPage(null)
             void focusTerminal(a.terminalId).catch((e) => toast.error(message(e)))
           }}
           className="flex items-center gap-1.5 rounded-full border border-border px-2.5 py-0.5 text-xs hover:bg-worktree-sidebar-accent"
@@ -156,7 +140,7 @@ function BoardPage({ frame }: { frame: Frame }): React.JSX.Element {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
         if (selectedKey) setSelectedKey(null)
-        else setNkBoardOpen(false)
+        else setNkPage(null)
       }
     }
     window.addEventListener('keydown', onKey)
@@ -199,7 +183,7 @@ function BoardPage({ frame }: { frame: Frame }): React.JSX.Element {
             type="button"
             className={smallButton}
             onClick={() => {
-              setNkBoardOpen(false)
+              setNkPage(null)
               void newSession().catch((e) => toast.error(message(e)))
             }}
           >
@@ -218,7 +202,7 @@ function BoardPage({ frame }: { frame: Frame }): React.JSX.Element {
           >
             <RefreshCw className="size-4" />
           </button>
-          <button type="button" aria-label="Kapat" className={iconButton} onClick={() => setNkBoardOpen(false)}>
+          <button type="button" aria-label="Kapat" className={iconButton} onClick={() => setNkPage(null)}>
             <X className="size-4" />
           </button>
         </header>
@@ -277,7 +261,7 @@ function BoardPage({ frame }: { frame: Frame }): React.JSX.Element {
             className="mt-3 rounded-md bg-foreground px-3 py-1.5 text-xs font-semibold text-background disabled:opacity-60"
             disabled={api.busyKey === selected.key}
             onClick={() => {
-              setNkBoardOpen(false)
+              setNkPage(null)
               void api.openJob(selected)
             }}
           >
@@ -292,9 +276,69 @@ function BoardPage({ frame }: { frame: Frame }): React.JSX.Element {
   )
 }
 
-/** Mounted by the rail button; draws the board right of the rail and above the status bar while open. */
-export function NkBoardPortal({ anchor }: { anchor: React.RefObject<HTMLElement | null> }): React.JSX.Element | null {
-  const open = useNkBoardOpen()
+/** A listed site as a full page: the shell keeps Orca's frame around it. */
+function AppFramePage({ frame, app }: { frame: Frame; app: ShellApp }): React.JSX.Element {
+  const [nonce, setNonce] = React.useState(0)
+  const url = appUrl(app)
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape' && document.activeElement?.tagName !== 'IFRAME') setNkPage(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  return (
+    <div
+      role="dialog"
+      aria-label={app.title}
+      className="fixed right-0 top-0 z-[47] flex flex-col overflow-hidden bg-background text-foreground"
+      style={{ left: frame.left, bottom: frame.bottom }}
+    >
+      <header
+        className="flex shrink-0 items-center gap-2 border-b border-border px-4 [-webkit-app-region:drag] [&_button]:[-webkit-app-region:no-drag]"
+        style={{ height: TITLEBAR_HEIGHT, paddingLeft: Math.max(16, WINDOW_BUTTONS_END - frame.left) }}
+      >
+        <h1 className="m-0 min-w-0 flex-1 truncate text-[13px] font-semibold">{app.title}</h1>
+        <button type="button" aria-label="Yenile" title="Yenile" className={iconButton} onClick={() => setNonce((n) => n + 1)}>
+          <RefreshCw className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          aria-label="Orca sekmesinde aç"
+          title="Orca sekmesinde aç"
+          className={iconButton}
+          onClick={() => {
+            setNkPage(null)
+            void openInOrcaBrowser(url).catch((e) => toast.error(message(e)))
+          }}
+        >
+          <ExternalLink className="size-3.5" />
+        </button>
+        <button type="button" aria-label="Kapat" title="Kapat" className={iconButton} onClick={() => setNkPage(null)}>
+          <X className="size-3.5" />
+        </button>
+      </header>
+      <iframe
+        key={nonce}
+        src={url}
+        title={app.title}
+        allow="microphone; clipboard-read; clipboard-write; fullscreen"
+        className="min-h-0 w-full flex-1 border-0 bg-background"
+      />
+    </div>
+  )
+}
+
+/** Mounted by the rail; draws the open shell page right of the rail and above the status bar. */
+export function NkShellPortal({
+  anchor,
+  apps
+}: {
+  anchor: React.RefObject<HTMLElement | null>
+  apps: ShellApp[]
+}): React.JSX.Element | null {
+  const pageId = useNkPage()
+  const open = pageId !== null
   const [frame, setFrame] = React.useState<Frame>({ left: 40, bottom: 0 })
   React.useLayoutEffect(() => {
     if (!open) return
@@ -308,10 +352,10 @@ export function NkBoardPortal({ anchor }: { anchor: React.RefObject<HTMLElement 
     const observer = rail ? new ResizeObserver(measure) : null
     if (rail) observer?.observe(rail)
     window.addEventListener('resize', measure)
-    // Any other rail button opens its own page, so the board steps aside.
+    // Orca's own rail buttons open their own pages, so the shell page steps aside.
     const toolbar = anchor.current?.closest('[role="toolbar"]')
     const onRailClick = (e: Event): void => {
-      if (!anchor.current?.contains(e.target as Node)) setNkBoardOpen(false)
+      if (!(e.target as Element | null)?.closest?.('[data-nk-shell-app]')) setNkPage(null)
     }
     toolbar?.addEventListener('click', onRailClick, true)
     return () => {
@@ -320,5 +364,8 @@ export function NkBoardPortal({ anchor }: { anchor: React.RefObject<HTMLElement 
       toolbar?.removeEventListener('click', onRailClick, true)
     }
   }, [open, anchor])
-  return open ? createPortal(<BoardPage frame={frame} />, document.body) : null
+  if (!open) return null
+  if (pageId === BOARD_APP_ID) return createPortal(<BoardPage frame={frame} />, document.body)
+  const app = apps.find((a) => a.id === pageId)
+  return app ? createPortal(<AppFramePage key={app.id} frame={frame} app={app} />, document.body) : null
 }
