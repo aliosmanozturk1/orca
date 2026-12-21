@@ -5,7 +5,7 @@ import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-t
 import { captureAgentTabLaunchContext } from '@/lib/agent-session/launch/pane/agent-tab-launch-context'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
-import type { Session } from './nk-board'
+import type { Move, Session } from './nk-board'
 
 const LOCAL = { kind: 'local' } as const
 const MINI_SSH = 'macmini-local'
@@ -72,9 +72,29 @@ async function runInTerminal(home: PsWorktree, command: string, title: string): 
   await focusTerminal(answer.terminal.handle)
 }
 
-/** Continue an earlier agent session in Orca, on the machine and in the folder it ran in. */
-export async function resumeSession(s: Session): Promise<void> {
+/** Runs a helper command in a hidden terminal of the home workspace and closes it once it is done. */
+async function runHidden(home: PsWorktree, command: string): Promise<void> {
+  const answer = await callRuntimeRpc<{ terminal: { handle: string } }>(LOCAL, 'terminal.create', {
+    worktree: `id:${home.worktreeId}`,
+    command: `${command}; exit`,
+    title: 'Nerede kaldım',
+    presentation: 'background'
+  })
+  window.setTimeout(() => {
+    void callRuntimeRpc(LOCAL, 'terminal.close', { terminal: answer.terminal.handle }).catch(() => undefined)
+  }, 30_000)
+}
+
+/**
+ * Continue an earlier agent session in Orca, on the machine and in the folder it ran in. A session moved
+ * into a project (see moveSession) opens there instead, or is brought forward if it is already open.
+ */
+export async function resumeSession(s: Session, moves?: Record<string, Move>): Promise<void> {
   const home = await homeWorkspace()
+  if (moves?.[s.id]) {
+    await runHidden(home, `python3 ~/.nerede-kaldim/nk-move-session.py --open ${quote(s.id)}`)
+    return
+  }
   const cwd = s.cwd.replace(/^~(?=\/|$)/, homeDir(home))
   const resume =
     s.tool === 'codex'

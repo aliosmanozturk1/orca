@@ -144,6 +144,19 @@ export function IslerSection(): React.JSX.Element {
     )
   }
 
+  // An open session carries the agent's own name ("… | Desktop"); show the job it belongs to instead.
+  const jobBySessionTitle = React.useMemo(() => {
+    const map = new Map<string, string>()
+    for (const job of api.data?.projects ?? []) {
+      for (const s of job.sessions ?? []) if (s.title && !map.has(s.title)) map.set(s.title, job.title)
+    }
+    return map
+  }, [api.data])
+  const liveTitle = (a: LiveAgent): string => {
+    const bare = a.title.replace(/\s*\|[^|]*$/, '').trim()
+    return jobBySessionTitle.get(bare) ?? jobBySessionTitle.get(a.title) ?? bare
+  }
+
   const liveRow = (a: LiveAgent): React.JSX.Element => {
     const waiting = a.state === 'blocked' || a.state === 'waiting'
     const movable = a.agent === 'codex' || a.agent === 'claude'
@@ -165,7 +178,7 @@ export function IslerSection(): React.JSX.Element {
                 )}
               />
             </span>
-            <span className="min-w-0 flex-1 truncate font-medium">{a.title}</span>
+            <span className="min-w-0 flex-1 truncate font-medium">{liveTitle(a)}</span>
             <span className="shrink-0 text-2xs text-muted-foreground group-hover/live:invisible">
               {a.state === 'working' ? 'çalışıyor' : waiting ? 'seni bekliyor' : 'açık'}
             </span>

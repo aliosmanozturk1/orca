@@ -39,7 +39,9 @@ export type Override = {
 }
 export type Item = { key: string; title: string; note?: string; scope?: string; area?: string; created: number }
 export type Idea = { id: string; text: string; created: number; done?: boolean; source?: string }
+export type Move = { tool: string; mode: string; target: string; title?: string; env?: string | null }
 export type Board = {
+  moves?: Record<string, Move>
   projects: Job[]
   items: Item[]
   overrides: Record<string, Override>

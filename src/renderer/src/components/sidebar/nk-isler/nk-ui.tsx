@@ -92,7 +92,7 @@ export function useBoard() {
   const openJob = (job: Job): Promise<void> =>
     run(job.key, async () => {
       const session = (job.sessions ?? []).find((s) => s.tool === 'claude' || s.tool === 'codex')
-      if (session) await resumeSession(session)
+      if (session) await resumeSession(session, data?.moves)
       else await newSession()
     })
 
@@ -362,7 +362,7 @@ export function JobDetail({ api, job }: { api: BoardApi; job: Job }): React.JSX.
               type="button"
               className={smallButton}
               disabled={api.busyKey === s.id}
-              onClick={() => void api.run(s.id, () => resumeSession(s))}
+              onClick={() => void api.run(s.id, () => resumeSession(s, api.data?.moves))}
             >
               Devam et
             </button>
