@@ -1,5 +1,6 @@
+import { existsSync, readdirSync } from 'node:fs'
 import { lstat, realpath, stat } from 'node:fs/promises'
-import { isAbsolute, join, relative, sep } from 'node:path'
+import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import {
   getRuntimePathBasename,
   isWindowsAbsolutePathLike,
@@ -119,7 +120,29 @@ export function trustedCodexResumeHomes(
   systemHomePath: string
 ): string[] {
   // Import-only history sources cannot become CODEX_HOME or bypass account auth.
-  return [systemHomePath, ...runtimeHome.getHostCodexHomePathsForSessionDiscovery()]
+  return [
+    systemHomePath,
+    ...runtimeHome.getHostCodexHomePathsForSessionDiscovery(),
+    ...siblingCodexAccountHomes(systemHomePath)
+  ]
+}
+
+/**
+ * Nerede Kaldım fork: Codex homes the user keeps beside the system one for other accounts
+ * (~/.codex-work, used as `CODEX_HOME=~/.codex-work codex`). Each is a full, signed-in home of
+ * its own, so resuming one of its sessions there uses that account's own credentials, as a
+ * terminal running it by hand would. Only `.codex-*` siblings with auth and sessions count.
+ */
+function siblingCodexAccountHomes(systemHomePath: string): string[] {
+  const parent = dirname(systemHomePath)
+  try {
+    return readdirSync(parent)
+      .filter((name) => /^\.codex-[A-Za-z0-9_-]+$/.test(name))
+      .map((name) => join(parent, name))
+      .filter((home) => existsSync(join(home, 'auth.json')) && existsSync(join(home, 'sessions')))
+  } catch {
+    return []
+  }
 }
 
 export async function resolveTrustedCodexSessionResumeHome(args: {

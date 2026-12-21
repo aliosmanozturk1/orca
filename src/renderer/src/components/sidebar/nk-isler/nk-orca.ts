@@ -97,9 +97,9 @@ async function runHidden(home: PsWorktree, command: string): Promise<void> {
  */
 async function resumeAsOrcaAgent(home: PsWorktree, s: Session): Promise<boolean> {
   if (s.machine === 'mini' || (s.tool !== 'claude' && s.tool !== 'codex')) return false
-  // Orca resumes Codex only from homes it trusts (~/.codex or its own accounts); a ~/.codex-work
-  // session would silently start fresh, so it keeps the plain `CODEX_HOME=… codex resume` terminal.
-  if (s.tool === 'codex' && (s.via === 'work' || (s.path ?? '').includes('/.codex-work/'))) return false
+  // ~/.codex-work sessions need their transcript path: the fork's main process trusts ~/.codex-* homes
+  // (codex-session-resume-home.ts) and picks the account by where the transcript lives.
+  if (s.tool === 'codex' && !s.path) return false
   const cwd = s.cwd.replace(/^~(?=\/|$)/, homeDir(home))
   const { worktrees } = await callRuntimeRpc<{ worktrees: PsWorktree[] }>(LOCAL, 'worktree.ps', {})
   const target =
