@@ -26,6 +26,7 @@ import { discoverRetiredMacPrimary, RetiredMacPrimaryBlockedError } from './maco
 import { recoverRetiredMacDaemonJob } from './macos-retired-daemon-recovery'
 import { PROTOCOL_VERSION } from '../../protocol/daemon-protocol-version'
 import { startBunAotHelperHealthProbe } from '../../../runtime/bun-aot-runtime-health'
+import { bootstrapViaNkKicker } from './macos-nk-daemon-kicker'
 
 export type MacStableLaunchFallbackReason =
   | 'prepare-failed'
@@ -230,12 +231,14 @@ export async function launchMacDaemonFromStableBundle(
   }
   // Do not inherit the preparation abort signal: interrupted bootstrap leaves job ownership unknown.
   const healthProbe = startBunAotHelperHealthProbe('daemon', false)
-  const bootstrap = await runProcess({
-    program: '/bin/launchctl',
-    args: ['bootstrap', domain, jobPath],
-    timeoutMs: BOOTSTRAP_TIMEOUT_MS,
-    maxOutputBytes: 8192
-  }).finally(removeJobFile)
+  const bootstrap = await (async () =>
+    (await bootstrapViaNkKicker(options.userDataPath, domain, jobPath, BOOTSTRAP_TIMEOUT_MS)) ??
+    (await runProcess({
+      program: '/bin/launchctl',
+      args: ['bootstrap', domain, jobPath],
+      timeoutMs: BOOTSTRAP_TIMEOUT_MS,
+      maxOutputBytes: 8192
+    })))().finally(removeJobFile)
   if (bootstrap.timedOut) {
     throw new Error('Could not start the macOS terminal service: launchctl bootstrap timed out')
   }
