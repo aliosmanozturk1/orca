@@ -37,6 +37,7 @@ import type { HostScreenController } from '../use-host-screen-controller'
 import { isWorktreePinned } from '../../worktree/workspace-list/workspace-list-sections'
 import { folderIdOfSelector } from '../../../../src/shared/workspace/identity/workspace-scope'
 import { useThemedStyles } from '../../theme/themed-styles'
+import { NkMobileIsler } from '../../nk/NkMobileIsler'
 
 export function HostWorkspaceList({
   controller,
@@ -269,14 +270,18 @@ export function HostWorkspaceList({
     )
 
   const listHeader = (
-    <HostListHeader
-      connState={connState}
-      linkBanner={chatsHidden}
-      onRepair={() => router.push('/pair-scan')}
-      serverHosts={state.serverWorkspaces.hosts}
-      serverRows={state.serverWorkspaces.worktrees}
-      hostName={state.hostName}
-    />
+    <>
+      <HostListHeader
+        connState={connState}
+        linkBanner={chatsHidden}
+        onRepair={() => router.push('/pair-scan')}
+        serverHosts={state.serverWorkspaces.hosts}
+        serverRows={state.serverWorkspaces.worktrees}
+        hostName={state.hostName}
+      />
+      {/* Nerede Kaldım fork: İşler above the projects. */}
+      <NkMobileIsler hostId={hostId} />
+    </>
   )
 
   return (
