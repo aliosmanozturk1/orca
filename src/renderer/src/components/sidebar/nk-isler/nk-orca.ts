@@ -5,6 +5,7 @@ import { launchAgentInNewTabWithOutcome } from '@/lib/agent-session/launch/new-t
 import { captureAgentTabLaunchContext } from '@/lib/agent-session/launch/pane/agent-tab-launch-context'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { useAppStore } from '@/store'
 import type { Move, Session } from './nk-board'
 
 const LOCAL = { kind: 'local' } as const
@@ -47,6 +48,35 @@ export async function liveAgents(): Promise<LiveAgent[]> {
       state: a.state,
       agent: a.agentType ?? 'claude'
     }))
+}
+
+/**
+ * The names of every agent with a live terminal, on this Mac and on each paired machine (the mini):
+ * a job with one of them open belongs on the Now shelf. Unreachable hosts are skipped.
+ */
+export async function openAgentNames(): Promise<Set<string>> {
+  const targets = [
+    LOCAL,
+    ...(useAppStore.getState().runtimeEnvironments ?? [])
+      .filter((e) => !e.id.startsWith('wsl:'))
+      .map((e) => ({ kind: 'environment' as const, environmentId: e.id }))
+  ]
+  const names = new Set<string>()
+  await Promise.all(
+    targets.map(async (target) => {
+      const reply = await callRuntimeRpc<{ worktrees: PsWorktree[] }>(target, 'worktree.ps', {}, {
+        background: true
+      }).catch(() => null)
+      for (const w of reply?.worktrees ?? []) {
+        for (const a of w.agents ?? []) {
+          if (!a.address || a.hasLivePty === false) continue
+          const name = a.conversationName || a.displayName || a.taskTitle
+          if (name) names.add(bareTitle(name))
+        }
+      }
+    })
+  )
+  return names
 }
 
 export async function focusTerminal(terminalId: string): Promise<void> {

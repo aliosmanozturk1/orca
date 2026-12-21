@@ -124,7 +124,8 @@ export function scopeOf(b: Board, j: Job): string {
 }
 
 /** Board jobs plus hand-made items, with the same shelving rules as the web board. */
-export function shelve(b: Board, scope: string) {
+/** `openKeys`: jobs with a session open in Orca right now; they sit on Now whatever its limit. */
+export function shelve(b: Board, scope: string, openKeys: ReadonlySet<string> = new Set()) {
   const ov = (k: string): Override => b.overrides[k] ?? {}
   const touched = (j: Job): number =>
     Math.max(j.last_human ?? j.last_active ?? 0, ov(j.key).notes?.[0]?.at ?? 0)
@@ -149,10 +150,14 @@ export function shelve(b: Board, scope: string) {
     const o = ov(j.key)
     const revived =
       (o.lane === 'rafta' || o.lane === 'bitti') && !j.manual && (j.last_human ?? 0) > (o.lane_at ?? 0) + 3600
-    if (o.lane && !revived) lanes.set(j.key, o.lane)
+    if (openKeys.has(j.key) && o.lane !== 'bitti') lanes.set(j.key, 'simdi')
+    else if (o.lane && !revived) lanes.set(j.key, o.lane)
     else auto.push(j)
   }
-  let room = Math.max(0, NOW_LIMIT - [...lanes.values()].filter((l) => l === 'simdi').length)
+  let room = Math.max(
+    0,
+    NOW_LIMIT - [...lanes.entries()].filter(([k, l]) => l === 'simdi' && !openKeys.has(k)).length
+  )
   auto.sort((a, c) => touched(c) - touched(a))
   for (const j of auto) {
     const age = nowSec() - touched(j)

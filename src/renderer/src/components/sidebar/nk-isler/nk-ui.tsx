@@ -4,7 +4,7 @@ import { Mic } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/class-names'
 import { ago, board, scopeOf, shelve, type Board, type Job, type Lane, type PlanItem } from './nk-board'
-import { liveAgents, newSession, resumeSession, type LiveAgent } from './nk-orca'
+import { bareTitle, liveAgents, newSession, openAgentNames, resumeSession, type LiveAgent } from './nk-orca'
 
 export const iconButton =
   'rounded p-1 text-muted-foreground hover:bg-worktree-sidebar-accent hover:text-foreground disabled:opacity-50'
@@ -41,6 +41,7 @@ export function useBoard() {
   const [data, setData] = React.useState<Board | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [live, setLive] = React.useState<LiveAgent[]>([])
+  const [openNames, setOpenNames] = React.useState<Set<string>>(new Set())
   const [busyKey, setBusyKey] = React.useState<string | null>(null)
   const [scope, setScope] = usePersisted('nk-isler-scope', '')
 
@@ -58,6 +59,7 @@ export function useBoard() {
     } catch {
       setLive([])
     }
+    setOpenNames(await openAgentNames().catch(() => new Set<string>()))
   }, [])
 
   React.useEffect(() => {
@@ -146,7 +148,7 @@ export function useBoard() {
     busyKey,
     scope,
     setScope,
-    shelves: data ? shelve(data, scope) : null,
+    shelves: data ? shelve(data, scope, openJobKeys(data, openNames)) : null,
     load,
     loadLive,
     run,
@@ -417,4 +419,14 @@ export function JobDetail({ api, job }: { api: BoardApi; job: Job }): React.JSX.
       </div>
     </div>
   )
+}
+
+/** Jobs one of whose sessions is open in Orca now, matched by the session's own (Codex/Claude) name. */
+function openJobKeys(data: Board, names: ReadonlySet<string>): Set<string> {
+  const keys = new Set<string>()
+  if (!names.size) return keys
+  for (const job of data.projects) {
+    if ((job.sessions ?? []).some((s) => s.title && names.has(bareTitle(s.title)))) keys.add(job.key)
+  }
+  return keys
 }
