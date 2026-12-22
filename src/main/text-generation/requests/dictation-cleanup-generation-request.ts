@@ -1,3 +1,6 @@
+import { writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import {
   buildDictationCleanupPrompt,
   sanitizeDictationCleanupOutput
@@ -47,6 +50,12 @@ export async function generateDictationCleanup(input: {
     }
   }
   const text = sanitizeDictationCleanupOutput(result.rawOutput)
+  // Nerede Kaldım fork: the last cleanup's prompt and reply, to tune it. Local only; not for upstream.
+  void writeFile(
+    join(homedir(), 'Library', 'Logs', 'orca-nk-dictation-last.json'),
+    JSON.stringify({ at: new Date().toISOString(), prompt: basePrompt, reply: result.rawOutput }, null, 1),
+    { mode: 0o600 }
+  ).catch(() => {})
   return text
     ? { success: true, text, agentLabel: result.agentLabel }
     : {

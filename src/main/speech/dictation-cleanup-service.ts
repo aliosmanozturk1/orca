@@ -18,6 +18,7 @@ import { resolveCommitMessageSettings as resolveTextGenerationParams } from '../
 import { generateDictationCleanup } from '../text-generation/requests/dictation-cleanup-generation-request'
 import { textGenerationFailureCodeFields } from '../../shared/text-generation/text-generation-failure-copy'
 import { cancelLocalGeneration } from '../text-generation/execution/source-control-generation-lanes'
+import { recordCleanupCorrections } from './dictation-learned-vocabulary'
 
 export type DictationCleanupDeps = {
   getSettings: () => Parameters<typeof resolveTextGenerationParams>[0] & { voice?: VoiceSettings }
@@ -95,6 +96,7 @@ export async function cleanUpDictatedText(
         ? { status: 'canceled' }
         : { status: 'failed', reason: outcome.error, ...textGenerationFailureCodeFields(outcome) }
     }
+    void recordCleanupCorrections(input.text, outcome.text).catch(() => {})
     return {
       status: 'cleaned',
       text: outcome.text,

@@ -8,7 +8,9 @@ import {
 } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import { abortWhenRendererGone } from './renderer-requests/renderer-lifetime-abort'
-import { dictationTermsFor } from '../../shared/speech/dictation/dictation-dictionary'
+import { dictationTermsFor, type DictationTerm } from '../../shared/speech/dictation/dictation-dictionary'
+import { distinctiveTerms } from '../../shared/speech/dictation/dictation-context-terms'
+import { learnedDictationTerms } from '../speech/dictation-learned-vocabulary'
 import { dictationTextSettingsFor } from '../../shared/speech/dictation/dictation-cleanup'
 import { SPEECH_MODEL_CATALOG } from '../speech/model-catalog'
 import { deleteLocalSpeechModel } from '../speech/speech-model-deletion'
@@ -42,6 +44,15 @@ const MAX_CLEANUP_TEXT_LENGTH = 100_000
 /** The recent-conversation context cleanup reads; the renderer already trims to about this. */
 const MAX_CLEANUP_CONVERSATION_LENGTH = 8000
 
+/** Distinctive terms on screen where the words go, as hints for the speech engine's context prompt. */
+function conversationHints(conversation: unknown): DictationTerm[] {
+  if (typeof conversation !== 'string' || !conversation) return []
+  return distinctiveTerms(conversation.slice(-MAX_CLEANUP_CONVERSATION_LENGTH), 30).map((term) => ({
+    term,
+    hint: true as const
+  }))
+}
+
 export function registerSpeechHandlers(
   store: Store,
   agentEnvResolvers?: CommitMessageAgentEnvironmentResolvers,
@@ -52,7 +63,7 @@ export function registerSpeechHandlers(
 
   ipc.handle(
     'speech:cleanUpDictation',
-    (
+    async (
       _event,
       args: { text: string; context?: DictationContext; requestId: string }
     ): Promise<DictationCleanupResult> => {
@@ -65,10 +76,13 @@ export function registerSpeechHandlers(
       return cleanUpDictatedText(
         {
           text: args.text,
-          terms: dictationTermsFor(store.getSettings().voice, {
-            dictationTerms: args.context?.repoTerms,
-            displayName: args.context?.repoName
-          }),
+          terms: [
+            ...dictationTermsFor(store.getSettings().voice, {
+              dictationTerms: args.context?.repoTerms,
+              displayName: args.context?.repoName
+            }),
+            ...(await learnedDictationTerms(60).catch(() => []))
+          ],
           requestId: typeof args.requestId === 'string' ? args.requestId : undefined,
           conversation:
             typeof args.context?.conversation === 'string'
@@ -269,10 +283,15 @@ export function registerSpeechHandlers(
                 break
             }
           },
-          dictationTermsFor(store.getSettings().voice, {
-            dictationTerms: context?.repoTerms,
-            displayName: context?.repoName
-          }),
+          [
+            ...dictationTermsFor(store.getSettings().voice, {
+              dictationTerms: context?.repoTerms,
+              displayName: context?.repoName
+            }),
+            // Nerede Kaldım fork: what is on screen where the words go, then what the user tends to write.
+            ...conversationHints(context?.conversation),
+            ...(await learnedDictationTerms(25).catch(() => []))
+          ],
           owner,
           dictationTextSettingsFor(store.getSettings())
         )
