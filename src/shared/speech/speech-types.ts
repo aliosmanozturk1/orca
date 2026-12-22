@@ -153,4 +153,6 @@ export type DictationContext = {
   worktreeId?: string
   repoTerms?: DictationTerm[]
   repoName?: string
+  /** Recent conversation where the words land (terminal screen or chat), for AI cleanup only. */
+  conversation?: string
 }

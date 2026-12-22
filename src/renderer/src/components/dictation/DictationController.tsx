@@ -229,7 +229,7 @@ export function DictationController() {
     }
 
     const insertionTarget = captureInsertionTarget()
-    const context = captureDictationContext()
+    const context = captureDictationContext(insertionTarget)
     if (!(await readyToRecord(voice)) || !canStartDictation(sessionRef.current.phase)) {
       return
     }

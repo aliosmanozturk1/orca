@@ -23,6 +23,7 @@ export async function generateDictationCleanup(input: {
   text: string
   voice: VoiceSettings | undefined
   terms: readonly DictationTerm[]
+  conversation?: string
   params: ResolvedSourceControlAiGenerationParams
   target: CommitMessageGenerationTarget
 }): Promise<GenerateDictationCleanupResult> {

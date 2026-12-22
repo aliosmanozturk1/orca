@@ -35,7 +35,7 @@ const cleanupFolder = (): string => join(tmpdir(), 'orca-dictation-cleanup')
 
 /** Runs the user's agent on dictated text, on this computer, in an empty folder of its own. */
 export async function cleanUpDictatedText(
-  input: { text: string; terms: readonly DictationTerm[]; requestId?: string },
+  input: { text: string; terms: readonly DictationTerm[]; requestId?: string; conversation?: string },
   deps: DictationCleanupDeps
 ): Promise<DictationCleanupResult> {
   const settings = deps.getSettings()
@@ -81,6 +81,7 @@ export async function cleanUpDictatedText(
       text: input.text,
       voice: settings.voice,
       terms: input.terms,
+      conversation: input.conversation,
       params,
       target: { kind: 'local', cwd, laneId, ...(prepared.env ? { env: prepared.env } : {}) }
     })

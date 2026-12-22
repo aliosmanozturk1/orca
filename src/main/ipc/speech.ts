@@ -39,6 +39,8 @@ import type { CommitMessageAgentEnvironmentResolvers } from '../text-generation/
 
 // Ten minutes of fast speech is under 20,000 characters; anything far past it isn't dictation.
 const MAX_CLEANUP_TEXT_LENGTH = 100_000
+/** The recent-conversation context cleanup reads; the renderer already trims to about this. */
+const MAX_CLEANUP_CONVERSATION_LENGTH = 8000
 
 export function registerSpeechHandlers(
   store: Store,
@@ -67,7 +69,11 @@ export function registerSpeechHandlers(
             dictationTerms: args.context?.repoTerms,
             displayName: args.context?.repoName
           }),
-          requestId: typeof args.requestId === 'string' ? args.requestId : undefined
+          requestId: typeof args.requestId === 'string' ? args.requestId : undefined,
+          conversation:
+            typeof args.context?.conversation === 'string'
+              ? args.context.conversation.slice(-MAX_CLEANUP_CONVERSATION_LENGTH)
+              : undefined
         },
         { getSettings: () => store.getSettings(), getAgentEnvResolvers: () => agentEnvResolvers }
       )
