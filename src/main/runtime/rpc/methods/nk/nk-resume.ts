@@ -20,8 +20,8 @@ function orcaCli(): string {
 function run(file: string, args: string[], timeout = 30_000): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(file, args, { timeout, maxBuffer: 32 * 1024 * 1024 }, (error, stdout, stderr) => {
-      if (error) reject(new Error((stderr || error.message).trim().slice(0, 400)))
-      else resolve(stdout)
+      if (error) {reject(new Error((stderr || error.message).trim().slice(0, 400)))}
+      else {resolve(stdout)}
     })
   })
 }
@@ -60,7 +60,7 @@ export const NK_RESUME_METHODS = [
       const home = (ps.worktrees ?? []).find(
         (w) => (!w.hostId || w.hostId === 'local') && w.path === join(HOME, 'Desktop')
       )
-      if (!home) throw new Error('Masaüstü Orca’da proje değil')
+      if (!home) {throw new Error('Masaüstü Orca’da proje değil')}
 
       const moves = (() => {
         try {
@@ -77,7 +77,7 @@ export const NK_RESUME_METHODS = [
       const open = (home.agents ?? []).find(
         (a) => a.address && a.hasLivePty !== false && a.agentType === s.tool && sameName(a.conversationName ?? '', s.title)
       )
-      if (open) return { worktreeId: home.worktreeId, paneKey: open.paneKey ?? null, moved: false }
+      if (open) {return { worktreeId: home.worktreeId, paneKey: open.paneKey ?? null, moved: false }}
 
       const cwd = s.cwd.replace(/^~(?=\/|$)/, HOME)
       // A session of this Mac resumes the way Orca resumes its own, so Orca knows it as an agent and

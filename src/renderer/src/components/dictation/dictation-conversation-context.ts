@@ -12,7 +12,7 @@ function tidy(text: string): string {
   const kept: string[] = []
   for (const line of lines) {
     // Collapse runs of blank lines a TUI leaves between its blocks.
-    if (!line && !kept.at(-1)) continue
+    if (!line && !kept.at(-1)) {continue}
     kept.push(line)
   }
   return kept.join('\n').trim().slice(-MAX_DICTATION_CONVERSATION_CHARS)
@@ -25,7 +25,7 @@ function terminalText(target: Extract<DictationInsertionTarget, { kind: 'termina
     ?.getPanes()
     .find((candidate) => candidate.id === target.paneId)
   const buffer = pane?.terminal.buffer.active
-  if (!buffer) return ''
+  if (!buffer) {return ''}
   const end = buffer.length
   const lines: string[] = []
   for (let row = Math.max(0, end - TERMINAL_LINES); row < end; row++) {
@@ -38,7 +38,7 @@ function terminalText(target: Extract<DictationInsertionTarget, { kind: 'termina
 function surroundingText(root: HTMLElement): string {
   const own = root.innerText.length
   for (let node = root.parentElement; node && node !== document.body; node = node.parentElement) {
-    if (node.innerText.length - own > 400) return node.innerText
+    if (node.innerText.length - own > 400) {return node.innerText}
   }
   return ''
 }
@@ -49,8 +49,8 @@ function surroundingText(root: HTMLElement): string {
  */
 export function dictationConversationFor(target: DictationInsertionTarget | null): string {
   try {
-    if (target?.kind === 'terminal') return tidy(terminalText(target))
-    if (target?.kind === 'composer') return tidy(surroundingText(target.root))
+    if (target?.kind === 'terminal') {return tidy(terminalText(target))}
+    if (target?.kind === 'composer') {return tidy(surroundingText(target.root))}
   } catch {
     // Context is an aid: a pane torn down mid-read just means no context.
   }

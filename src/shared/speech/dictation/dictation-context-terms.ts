@@ -18,10 +18,10 @@ const COMMON = new Set(
 
 function distinctive(token: string): string | null {
   const word = token.replace(/^[./_-]+|[./_-]+$/gu, '')
-  if (word.length < 3 || word.length > 40 || HEXISH.test(word)) return null
+  if (word.length < 3 || word.length > 40 || HEXISH.test(word)) {return null}
   // A path keeps its last part: the file or folder a speaker names.
-  const last = word.includes('/') ? (word.split('/').filter(Boolean).at(-1) ?? '') : word
-  if (last.length < 3 || COMMON.has(last.toLowerCase())) return null
+  const last = word.includes('/') ? (word.split('/').findLast(Boolean) ?? '') : word
+  if (last.length < 3 || COMMON.has(last.toLowerCase())) {return null}
   const joined = /[\d._-]/u.test(last) && /\p{L}/u.test(last)
   const capitalized = /^\p{Lu}/u.test(last) && /^[\x20-\x7e]+$/u.test(last)
   const camel = /\p{Ll}\p{Lu}/u.test(last)
@@ -38,7 +38,7 @@ export function distinctiveTerms(text: string, limit: number): string[] {
     .map((m) => m[0])
   tokens.forEach((token, index) => {
     const term = distinctive(token)
-    if (!term) return
+    if (!term) {return}
     // Later mentions weigh more: the end of the screen is what the speaker is talking about now.
     const weight = 1 + index / Math.max(1, tokens.length)
     score.set(term, (score.get(term) ?? 0) + weight)

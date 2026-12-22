@@ -8,9 +8,7 @@ import {
 } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
 import { abortWhenRendererGone } from './renderer-requests/renderer-lifetime-abort'
-import { dictationTermsFor, type DictationTerm } from '../../shared/speech/dictation/dictation-dictionary'
-import { distinctiveTerms } from '../../shared/speech/dictation/dictation-context-terms'
-import { learnedDictationTerms } from '../speech/dictation-learned-vocabulary'
+import { nkCleanupTerms, nkConversation, nkStartTerms } from '../speech/dictation-context-hints'
 import { dictationTextSettingsFor } from '../../shared/speech/dictation/dictation-cleanup'
 import { SPEECH_MODEL_CATALOG } from '../speech/model-catalog'
 import { deleteLocalSpeechModel } from '../speech/speech-model-deletion'
@@ -41,18 +39,6 @@ import type { CommitMessageAgentEnvironmentResolvers } from '../text-generation/
 
 // Ten minutes of fast speech is under 20,000 characters; anything far past it isn't dictation.
 const MAX_CLEANUP_TEXT_LENGTH = 100_000
-/** The recent-conversation context cleanup reads; the renderer already trims to about this. */
-const MAX_CLEANUP_CONVERSATION_LENGTH = 8000
-
-/** Distinctive terms on screen where the words go, as hints for the speech engine's context prompt. */
-function conversationHints(conversation: unknown): DictationTerm[] {
-  if (typeof conversation !== 'string' || !conversation) return []
-  return distinctiveTerms(conversation.slice(-MAX_CLEANUP_CONVERSATION_LENGTH), 30).map((term) => ({
-    term,
-    hint: true as const
-  }))
-}
-
 export function registerSpeechHandlers(
   store: Store,
   agentEnvResolvers?: CommitMessageAgentEnvironmentResolvers,
@@ -68,7 +54,7 @@ export function registerSpeechHandlers(
       args: { text: string; context?: DictationContext; requestId: string }
     ): Promise<DictationCleanupResult> => {
       if (typeof args?.text !== 'string' || args.text.length > MAX_CLEANUP_TEXT_LENGTH) {
-        return Promise.resolve({
+        return ({
           status: 'failed',
           reason: 'Dictated text is too long to clean up.'
         })
@@ -76,18 +62,9 @@ export function registerSpeechHandlers(
       return cleanUpDictatedText(
         {
           text: args.text,
-          terms: [
-            ...dictationTermsFor(store.getSettings().voice, {
-              dictationTerms: args.context?.repoTerms,
-              displayName: args.context?.repoName
-            }),
-            ...(await learnedDictationTerms(60).catch(() => []))
-          ],
+          terms: await nkCleanupTerms(store.getSettings().voice, args.context),
           requestId: typeof args.requestId === 'string' ? args.requestId : undefined,
-          conversation:
-            typeof args.context?.conversation === 'string'
-              ? args.context.conversation.slice(-MAX_CLEANUP_CONVERSATION_LENGTH)
-              : undefined
+          conversation: nkConversation(args.context)
         },
         { getSettings: () => store.getSettings(), getAgentEnvResolvers: () => agentEnvResolvers }
       )
@@ -283,15 +260,7 @@ export function registerSpeechHandlers(
                 break
             }
           },
-          [
-            ...dictationTermsFor(store.getSettings().voice, {
-              dictationTerms: context?.repoTerms,
-              displayName: context?.repoName
-            }),
-            // Nerede Kaldım fork: what is on screen where the words go, then what the user tends to write.
-            ...conversationHints(context?.conversation),
-            ...(await learnedDictationTerms(25).catch(() => []))
-          ],
+          await nkStartTerms(store.getSettings().voice, context),
           owner,
           dictationTextSettingsFor(store.getSettings())
         )
