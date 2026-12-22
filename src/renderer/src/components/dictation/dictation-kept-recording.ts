@@ -21,6 +21,10 @@ export type DictationKeptRecording = {
   deliver: DictationTranscriptDelivery
   /** A retry spells with the dictionary of the place it started in. */
   context: DictationContext
+  /** Nerede Kaldım fork: the recognizer's words and cleanup's result, for the fine-tuning sample. */
+  heard: string
+  cleaned?: string
+  cleanupModel?: string
 }
 
 export function createDictationKeptRecording(
@@ -41,6 +45,9 @@ export function createDictationKeptRecording(
     target,
     deliver,
     context,
+    heard: '',
+    cleaned: undefined as string | undefined,
+    cleanupModel: undefined as string | undefined,
     keep: (frame: Float32Array): void => {
       const room = MAX_KEPT_SAMPLES - samples
       if (room <= 0) {

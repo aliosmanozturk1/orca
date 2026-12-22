@@ -1,3 +1,5 @@
+import { appendDictationText } from '../../../../shared/speech/dictation/dictation-transcript-spacing'
+import { saveDictationSample } from './nk-dictation-sample'
 import { useRef, useCallback, useState } from 'react'
 import { useAppStore } from '@/store'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -135,6 +137,7 @@ export function DictationController() {
       }
       beforeEnd?.()
       await landCleanup()
+      saveDictationSample(keptRef.current)
       if (sessionRef.current.run !== run) {
         return
       }
@@ -241,7 +244,10 @@ export function DictationController() {
     const isCurrent = (): boolean => sessionRef.current.run === run
     const deliver = createDictationTranscriptDelivery(shouldHoldForCleanup())
     const kept = createDictationKeptRecording(insertionTarget, deliver, context)
-    deliverRef.current = (text) => deliver(text, kept.target)
+    deliverRef.current = (text) => {
+      kept.heard = appendDictationText(kept.heard, text)
+      deliver(text, kept.target)
+    }
     keptRef.current = kept
     setRecordingKey((key) => key + 1)
     captureInterrupted.current = false

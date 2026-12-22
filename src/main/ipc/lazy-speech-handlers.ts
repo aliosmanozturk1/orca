@@ -3,6 +3,7 @@ import type { Store } from '../persistence/loading-store/store'
 import type { CommitMessageAgentEnvironmentResolvers } from '../text-generation/execution/commit-message-agent-environment'
 import { ensureSpeechServiceFactories } from '../speech/speech-runtime-service'
 import { registerLazyIpcHandleGroup } from './lazy-ipc-handle-group'
+import { registerNkDictationSampleHandler } from '../speech/nk-dictation-sample-store'
 
 export const SPEECH_IPC_CHANNELS = [
   'speech:cleanUpDictation',
@@ -39,6 +40,7 @@ export function registerLazySpeechHandlers(
     pendingAudioPortEvents.push({ event, sessionId })
   })
 
+  registerNkDictationSampleHandler()
   registerLazyIpcHandleGroup(SPEECH_IPC_CHANNELS, async (ipc) => {
     const [, { registerSpeechHandlers }] = await Promise.all([
       ensureSpeechServiceFactories(),

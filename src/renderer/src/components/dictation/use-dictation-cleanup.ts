@@ -62,6 +62,10 @@ export function useDictationCleanup(keptRef: RefObject<DictationKeptRecording | 
     ])
     skipRef.current = null
     setCleaning(false)
+    if (result.status === 'cleaned') {
+      kept.cleaned = result.text
+      kept.cleanupModel = result.model
+    }
     // A final that arrived during cleanup follows the cleaned words instead of being dropped.
     const late = kept.deliver.held()?.slice(heard.length) ?? ''
     kept.deliver.releaseHeld(

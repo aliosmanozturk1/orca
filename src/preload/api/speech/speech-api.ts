@@ -1,5 +1,6 @@
 import type { SecretAtRestProtection } from '../../../shared/secure-storage/secret-at-rest-protection'
 import type { DictationCleanupResult } from '../../../shared/speech/dictation/dictation-cleanup'
+import type { NkDictationSample } from '../../../shared/speech/nk-dictation-sample'
 import type {
   DictationContext,
   OpenAiCompatibleSpeechProvider,
@@ -46,6 +47,8 @@ export type SpeechApi = {
     requestId: string
   ) => Promise<DictationCleanupResult>
   cancelDictationCleanup?: (requestId: string) => Promise<void>
+  /** Nerede Kaldım fork: keep a finished dictation on disk as fine-tuning data. */
+  nkSaveDictationSample?: (sample: NkDictationSample) => Promise<void>
   onPartialTranscript: (callback: (data: SpeechTranscriptEvent) => void) => () => void
   onFinalTranscript: (callback: (data: SpeechTranscriptEvent) => void) => () => void
   onSpeechPending: (callback: (data: SpeechPendingEvent) => void) => () => void
