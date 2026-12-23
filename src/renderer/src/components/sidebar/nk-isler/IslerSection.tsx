@@ -10,6 +10,9 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { ago, board, nowSec, type Job } from './nk-board'
@@ -20,7 +23,8 @@ import {
   moveSession,
   newSession,
   type LiveAgent,
-  type MoveMode
+  type MoveMode,
+  SESSION_AGENTS
 } from './nk-orca'
 import { JobDetail, SCOPES, iconButton, message, smallButton, useBoard, usePersisted } from './nk-ui'
 
@@ -369,12 +373,26 @@ export function IslerSection(): React.JSX.Element {
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => void api.run('__new', () => newSession('air'))}>
-                  Bu Mac'te (Masaüstü)
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void api.run('__new', () => newSession('mini'))}>
-                  Mac mini'de (Masaüstü)
-                </DropdownMenuItem>
+                {(
+                  [
+                    ['air', "Bu Mac'te"],
+                    ['mini', "Mac mini'de"]
+                  ] as const
+                ).map(([machine, label]) => (
+                  <DropdownMenuSub key={machine}>
+                    <DropdownMenuSubTrigger>{label}</DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent>
+                      {SESSION_AGENTS.map((agent) => (
+                        <DropdownMenuItem
+                          key={agent.id}
+                          onSelect={() => void api.run('__new', () => newSession(machine, agent.id))}
+                        >
+                          {agent.label}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
           </>

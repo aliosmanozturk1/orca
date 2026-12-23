@@ -236,8 +236,19 @@ function miniEnvironment(): { kind: 'environment'; environmentId: string } | nul
   return env ? { kind: 'environment', environmentId: env.id } : null
 }
 
-/** A new Claude session in the mini's hidden Desktop workspace, launched there like Orca's own threads. */
-async function newMiniSession(): Promise<void> {
+/** The agents and accounts a new session can start with; `command` runs in a terminal of the home folder. */
+export const SESSION_AGENTS = [
+  { id: 'claude', label: 'Claude', command: null },
+  { id: 'claude2', label: 'Claude 2', command: 'CLAUDE_CONFIG_DIR=~/.claude-ikinci claude' },
+  { id: 'claude-external', label: 'Claude external', command: 'CLAUDE_CONFIG_DIR=~/.claude-external claude' },
+  { id: 'codex', label: 'Codex', command: 'codex' },
+  { id: 'codex-work', label: 'Codex work', command: 'CODEX_HOME=~/.codex-work codex' },
+  { id: 'agy', label: 'agy', command: 'agy' },
+  { id: 'agy-work', label: 'agy work', command: 'agy-work' }
+] as const
+export type SessionAgentId = (typeof SESSION_AGENTS)[number]['id']
+
+async function miniHome(): Promise<{ env: { kind: 'environment'; environmentId: string }; home: PsWorktree }> {
   const env = miniEnvironment()
   if (!env) throw new Error('Mac mini Orca’ya bağlı değil.')
   const { worktrees } = await callRuntimeRpc<{ worktrees: PsWorktree[] }>(env, 'worktree.ps', {})
@@ -245,11 +256,34 @@ async function newMiniSession(): Promise<void> {
   if (!home) {
     throw new Error('Mini’nin Masaüstü Orca’da proje değil: orca repo add --environment <mini> --path ~/Desktop --kind folder')
   }
-  await startThread({ id: home.worktreeId, hostId: toRuntimeExecutionHostId(env.environmentId) }, () => false)
+  return { env, home }
 }
 
-export async function newSession(machine: SessionMachine = 'air'): Promise<void> {
-  if (machine === 'mini') return newMiniSession()
+/**
+ * A new session on this Mac or the mini, in the hidden Desktop workspace. Plain Claude starts the way
+ * Orca starts its own (chat or terminal, as set); other agents and accounts start as their command in a
+ * terminal there, where Orca's hooks still pick them up.
+ */
+export async function newSession(machine: SessionMachine = 'air', agentId: SessionAgentId = 'claude'): Promise<void> {
+  const agent = SESSION_AGENTS.find((a) => a.id === agentId) ?? SESSION_AGENTS[0]
+  if (machine === 'mini') {
+    const { env, home } = await miniHome()
+    if (!agent.command) {
+      await startThread({ id: home.worktreeId, hostId: toRuntimeExecutionHostId(env.environmentId) }, () => false)
+      return
+    }
+    await callRuntimeRpc(env, 'terminal.create', {
+      worktree: `id:${home.worktreeId}`,
+      command: agent.command,
+      title: agent.label
+    })
+    activateAndRevealWorktree(home.worktreeId, { executionHostId: toRuntimeExecutionHostId(env.environmentId) })
+    return
+  }
+  if (agent.command) {
+    await runInTerminal(await homeWorkspace(), agent.command, agent.label)
+    return
+  }
   const home = await homeWorkspace()
   activateAndRevealWorktree(home.worktreeId)
   launchAgentInNewTabWithOutcome({
