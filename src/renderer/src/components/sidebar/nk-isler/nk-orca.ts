@@ -241,12 +241,21 @@ export const SESSION_AGENTS = [
   { id: 'claude', label: 'Claude', command: null },
   { id: 'claude2', label: 'Claude 2', command: 'CLAUDE_CONFIG_DIR=~/.claude-ikinci claude' },
   { id: 'claude-external', label: 'Claude external', command: 'CLAUDE_CONFIG_DIR=~/.claude-external claude' },
+  { id: 'claude-beyza', label: 'Claude beyza', command: 'CLAUDE_CONFIG_DIR=~/.claude-beyza claude' },
   { id: 'codex', label: 'Codex', command: 'codex' },
   { id: 'codex-work', label: 'Codex work', command: 'CODEX_HOME=~/.codex-work codex' },
   { id: 'agy', label: 'agy', command: 'agy' },
   { id: 'agy-work', label: 'agy work', command: 'agy-work' }
 ] as const
 export type SessionAgentId = (typeof SESSION_AGENTS)[number]['id']
+
+/** A profile folder this machine lacks would start a fresh, signed-out profile: say so instead. */
+function profileGuarded(command: string): string {
+  const dir = /^(?:CLAUDE_CONFIG_DIR|CODEX_HOME)=(~\/\.[\w-]+) /.exec(command)?.[1]
+  return dir
+    ? `if [ -d ${dir} ]; then ${command}; else echo "Bu makinede ${dir} profili yok; önce orada giriş yapılmalı."; fi`
+    : command
+}
 
 async function miniHome(): Promise<{ env: { kind: 'environment'; environmentId: string }; home: PsWorktree }> {
   const env = miniEnvironment()
@@ -274,14 +283,14 @@ export async function newSession(machine: SessionMachine = 'air', agentId: Sessi
     }
     await callRuntimeRpc(env, 'terminal.create', {
       worktree: `id:${home.worktreeId}`,
-      command: agent.command,
+      command: profileGuarded(agent.command),
       title: agent.label
     })
     activateAndRevealWorktree(home.worktreeId, { executionHostId: toRuntimeExecutionHostId(env.environmentId) })
     return
   }
   if (agent.command) {
-    await runInTerminal(await homeWorkspace(), agent.command, agent.label)
+    await runInTerminal(await homeWorkspace(), profileGuarded(agent.command), agent.label)
     return
   }
   const home = await homeWorkspace()
