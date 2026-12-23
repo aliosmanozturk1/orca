@@ -6,6 +6,8 @@ import { captureAgentTabLaunchContext } from '@/lib/agent-session/launch/pane/ag
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
 import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 import { useAppStore } from '@/store'
+import { startThread } from '../threads/start-thread'
+import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import type { Move, Session } from './nk-board'
 
 const LOCAL = { kind: 'local' } as const
@@ -223,7 +225,31 @@ export async function resumeSession(s: Session, moves?: Record<string, Move>): P
 }
 
 /** A fresh Claude in the home workspace. */
-export async function newSession(): Promise<void> {
+/** Where a new project-less session runs: this Mac, or the paired Mac mini's own Desktop. */
+export type SessionMachine = 'air' | 'mini'
+
+/** The paired mini environment (the first non-WSL one whose name mentions "mini"). */
+function miniEnvironment(): { kind: 'environment'; environmentId: string } | null {
+  const env = (useAppStore.getState().runtimeEnvironments ?? []).find(
+    (e) => !e.id.startsWith('wsl:') && /mini/i.test(`${(e as { name?: string }).name ?? ''} ${e.id}`)
+  )
+  return env ? { kind: 'environment', environmentId: env.id } : null
+}
+
+/** A new Claude session in the mini's hidden Desktop workspace, launched there like Orca's own threads. */
+async function newMiniSession(): Promise<void> {
+  const env = miniEnvironment()
+  if (!env) throw new Error('Mac mini Orca’ya bağlı değil.')
+  const { worktrees } = await callRuntimeRpc<{ worktrees: PsWorktree[] }>(env, 'worktree.ps', {})
+  const home = worktrees.find((w) => /^\/Users\/[^/]+\/Desktop$/.test(w.path))
+  if (!home) {
+    throw new Error('Mini’nin Masaüstü Orca’da proje değil: orca repo add --environment <mini> --path ~/Desktop --kind folder')
+  }
+  await startThread({ id: home.worktreeId, hostId: toRuntimeExecutionHostId(env.environmentId) }, () => false)
+}
+
+export async function newSession(machine: SessionMachine = 'air'): Promise<void> {
+  if (machine === 'mini') return newMiniSession()
   const home = await homeWorkspace()
   activateAndRevealWorktree(home.worktreeId)
   launchAgentInNewTabWithOutcome({

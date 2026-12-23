@@ -6,6 +6,12 @@ import { ChevronRight, MoreHorizontal, Plus, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { cn } from '@/lib/class-names'
 import { SidebarSectionHeader } from '../SidebarSectionHeader'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import { ago, board, nowSec, type Job } from './nk-board'
 import {
   bareTitle,
@@ -350,16 +356,27 @@ export function IslerSection(): React.JSX.Element {
             >
               <RefreshCw className="size-3.5" />
             </button>
-            <button
-              type="button"
-              aria-label="Yeni Claude oturumu"
-              title="Masaüstünde yeni Claude oturumu"
-              className={iconButton}
-              disabled={api.busyKey === '__new'}
-              onClick={() => void api.run('__new', newSession)}
-            >
-              <Plus className="size-3.5" />
-            </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Yeni Claude oturumu"
+                  title="Yeni Claude oturumu: bu Mac'te ya da Mac mini'de"
+                  className={iconButton}
+                  disabled={api.busyKey === '__new'}
+                >
+                  <Plus className="size-3.5" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => void api.run('__new', () => newSession('air'))}>
+                  Bu Mac'te (Masaüstü)
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void api.run('__new', () => newSession('mini'))}>
+                  Mac mini'de (Masaüstü)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         }
       />
